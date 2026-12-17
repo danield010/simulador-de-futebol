@@ -291,6 +291,9 @@
     .b-gold { background: rgba(234,179,8,0.20); color: #fde047; border: 1px solid rgba(234,179,8,0.35); }
     .b-amber { background: rgba(245,158,11,0.20); color: #fcd34d; border: 1px solid rgba(245,158,11,0.35); }
     .b-red { background: rgba(239,68,68,0.22); color: #fca5a5; border: 1px solid rgba(239,68,68,0.4); }
+    .b-playoff { background: rgba(6,182,212,0.20); color: #67e8f9; border: 1px solid rgba(34,211,238,0.42); }
+    .btn-playoff { background: rgba(6,182,212,0.18); border-color: #22d3ee; color: #67e8f9; }
+    .btn-playoff:hover { background: #06b6d4; color: #041b20; }
 
     .alert {
       padding: 10px 13px;
@@ -328,6 +331,7 @@
 
     .move-item.mv-promotion { border-left: 4px solid var(--green-hi); }
     .move-item.mv-relegation { border-left: 4px solid var(--red); }
+    .move-item.mv-playoff { border-left: 4px solid #22d3ee; }
 
     /* ==========================================================================
        FORMULÁRIOS E PIPELINE DE FASES
@@ -366,6 +370,7 @@
 
     .stage-editor-card.t-groups { border-left-color: var(--blue); }
     .stage-editor-card.t-knockout { border-left-color: var(--gold); }
+    .stage-editor-card.t-playoff { border-left-color: #22d3ee; }
 
     .stage-editor-head {
       display: flex;
@@ -429,6 +434,7 @@
     .link-pill { font-size: 11.5px; padding: 5px 8px; border-radius: 5px; font-weight: 600; }
     .link-up { background: rgba(16,185,129,0.14); color: #6ee7b7; border-left: 3px solid var(--green-hi); }
     .link-down { background: rgba(239,68,68,0.16); color: #fca5a5; border-left: 3px solid var(--red); }
+    .link-playoff { background: rgba(6,182,212,0.16); color: #67e8f9; border-left: 3px solid #22d3ee; }
 
     .pyramid-arrow { text-align: center; color: var(--muted); font-size: 12px; font-weight: 700; margin: -6px 0 8px; }
 
@@ -457,14 +463,15 @@
     tr.zone-advance td:first-child { border-left: 4px solid #3b82f6 !important; color: #93c5fd !important; font-weight: 700; }
     tr.zone-advance:hover td { background-color: rgba(59, 130, 246, 0.26) !important; }
 
-    tr.zone-playoff td { background-color: rgba(245, 158, 11, 0.18) !important; }
-    tr.zone-playoff td:first-child { border-left: 4px solid #f59e0b !important; color: #fcd34d !important; font-weight: 700; }
-    tr.zone-playoff:hover td { background-color: rgba(245, 158, 11, 0.28) !important; }
+    tr.zone-playoff td { background-color: rgba(6, 182, 212, 0.20) !important; color: #cffafe; }
+    tr.zone-playoff td:first-child { border-left: 4px solid #22d3ee !important; color: #67e8f9 !important; font-weight: 800; }
+    tr.zone-playoff:hover td { background-color: rgba(6, 182, 212, 0.30) !important; }
 
     .pos-ind { font-size: 10px; margin-left: 3px; vertical-align: middle; }
     .pos-ind.up { color: #6ee7b7; }
     .pos-ind.down { color: #fca5a5; }
     .pos-ind.adv { color: #93c5fd; }
+    .pos-ind.playoff { color: #67e8f9; }
 
     .club-name { font-weight: 700; color: var(--text); }
 
@@ -842,6 +849,7 @@ function createStage(type, overrides = {}) {
     participants: [],
     turns: 1,
     ptsWin: 3, ptsDraw: 1, ptsLoss: 0,
+    advanceStartPos: 1,
     advanceCount: 4,
     groupCount: 4,
     seeding: 'rating',
@@ -853,6 +861,7 @@ function createStage(type, overrides = {}) {
     finalSingleLeg: false,
     koSeeding: 'seeded',
     endAtRemaining: 1,
+    isPlayoff: false,
     koRounds: []
   };
   return Object.assign(base, overrides);
@@ -1028,6 +1037,17 @@ function buildKnockoutRound(teamIds, stage, isFirstRound = false) {
       const worse = ordered[n - 1 - i];
       ties.push(createTie(useTwoLegs ? worse : better, useTwoLegs ? better : worse, useTwoLegs));
     }
+  } else if (stage.koSeeding === 'seeded' && byeCount > 0) {
+    const playing = ordered.slice(byeCount);
+    const byes = ordered.slice(0, byeCount);
+    byes.forEach(cid => ties.push(createTie(cid, null, false)));
+    const half = Math.floor(playing.length / 2);
+    for (let i = 0; i < half; i++) {
+      const better = playing[i];
+      const worse = playing[playing.length - 1 - i];
+      ties.push(createTie(useTwoLegs ? worse : better, useTwoLegs ? better : worse, useTwoLegs));
+    }
+    if (playing.length % 2 === 1) ties.push(createTie(playing[half], null, false));
   } else {
     const playing = ordered.slice(byeCount);
     const byes = ordered.slice(0, byeCount);
@@ -1197,8 +1217,11 @@ function getGroupOverallStandings(stage) {
 function getStageQualifiedIds(stage, hasNextStage) {
   if (stage.type === 'league') {
     const rows = computeStageStandings(stage);
-    const count = hasNextStage ? Math.min(rows.length, Number(stage.advanceCount) || rows.length) : rows.length;
-    return rows.slice(0, count).map(r => r.id);
+    if (!hasNextStage) return rows.map(r => r.id);
+    const startIdx = Math.max(0, (Number(stage.advanceStartPos) || 1) - 1);
+    const raw = stage.advanceCount;
+    const count = (raw === undefined || raw === null || raw === '' || Number.isNaN(Number(raw))) ? rows.length : Math.max(0, Number(raw));
+    return rows.slice(startIdx, startIdx + count).map(r => r.id);
   }
   if (stage.type === 'groups') {
     const pass = Number(stage.passPerGroup) || 2;
@@ -1262,8 +1285,8 @@ function getKnockoutRanking(stage, comp) {
     const isFinal = rd.ties.length === 1;
     if (isFinal) {
       const st = getTieState(rd.ties[0]);
-      if (st.winnerId) pushEntry(st.winnerId, 1, 'Campeão (Mata-Mata)');
-      if (st.loserId) pushEntry(st.loserId, 2, 'Vice-campeão (Mata-Mata)');
+      if (st.winnerId) pushEntry(st.winnerId, 1, stage.isPlayoff ? 'Vencedor do Playoff' : 'Campeão (Mata-Mata)');
+      if (st.loserId) pushEntry(st.loserId, 2, stage.isPlayoff ? 'Vice do Playoff' : 'Vice-campeão (Mata-Mata)');
       continue;
     }
 
@@ -1323,30 +1346,60 @@ function getZoneMap(comp, stageIndex) {
   if (!stage) return { byPos: {}, byGroupPos: {}, overallBottomCount: 0, legend: [], promoConns: [], relegConns: [] };
 
   const hasNext = stageIndex < comp.stages.length - 1;
+  const nextStage = hasNext ? comp.stages[stageIndex + 1] : null;
   const n = stage.type === 'groups'
     ? getGroupOverallStandings(stage).length
     : (stage.participants || []).length;
 
   const byPos = {};
   const byGroupPos = {};
-  const legend = [];
+  const promoLegend = [];
+  const advLegend = [];
+  const relegLegend = [];
   let overallBottomCount = 0;
-
-  // Avanço interno para a próxima fase (ex.: Top 4 vão para o Mata-Mata)
-  if (hasNext && stage.type === 'league') {
-    const adv = Math.min(n, Number(stage.advanceCount) || 0);
-    for (let p = 1; p <= adv; p++) byPos[p] = 'zone-advance';
-    if (adv > 0) legend.push({ cls: 'zone-advance', color: '#3b82f6', text: `1º–${adv}º: Avança p/ ${comp.stages[stageIndex + 1].name}` });
-  }
-  if (hasNext && stage.type === 'groups') {
-    const pass = Number(stage.passPerGroup) || 2;
-    for (let p = 1; p <= pass; p++) byGroupPos[p] = 'zone-advance';
-    legend.push({ cls: 'zone-advance', color: '#3b82f6', text: `1º–${pass}º de cada grupo: Avança p/ ${comp.stages[stageIndex + 1].name}` });
-  }
 
   const conns = (state.connections || []).filter(cn => cn.fromCompId === comp.id);
   const promoConns = [];
   const relegConns = [];
+
+  const nextPromoConn = nextStage
+    ? conns.find(cn => cn.direction === 'promotion' && getEffectiveSourceStage(cn, comp).stageIndex === stageIndex + 1)
+    : null;
+  const nextPromoTarget = nextPromoConn ? (getComp(nextPromoConn.toCompId)?.name || '') : '';
+  const fmtRange = (a, b) => a === b ? `${a}º` : `${a}º–${b}º`;
+
+  let hasPlayoffZone = false;
+
+  if (hasNext && stage.type === 'league') {
+    const startPos = Math.max(1, Number(stage.advanceStartPos) || 1);
+    const advCount = Math.max(0, Number(stage.advanceCount) || 0);
+    const endPos = Math.min(n, startPos + advCount - 1);
+    const isPlayoffZone = nextStage.type === 'knockout' && (!!nextStage.isPlayoff || startPos > 1 || !!nextPromoConn);
+    if (advCount > 0 && startPos <= n) {
+      for (let p = startPos; p <= endPos; p++) {
+        byPos[p] = isPlayoffZone ? 'zone-playoff' : 'zone-advance';
+      }
+      if (isPlayoffZone) {
+        hasPlayoffZone = true;
+        const tgtTxt = nextPromoTarget ? ` p/ ${nextPromoTarget}` : '';
+        const nameLow = (nextStage.name || '').toLowerCase();
+        const extraName = nameLow.includes('playoff') ? '' : ` (${nextStage.name})`;
+        advLegend.push({ cls: 'zone-playoff', color: '#22d3ee', text: `${fmtRange(startPos, endPos)}: Playoff de Acesso${tgtTxt}${extraName}` });
+      } else {
+        advLegend.push({ cls: 'zone-advance', color: '#3b82f6', text: `${fmtRange(startPos, endPos)}: Avança p/ ${nextStage.name}` });
+      }
+    }
+  }
+  if (hasNext && stage.type === 'groups') {
+    const pass = Number(stage.passPerGroup) || 2;
+    const isPlayoffZone = nextStage.type === 'knockout' && !!nextStage.isPlayoff;
+    for (let p = 1; p <= pass; p++) byGroupPos[p] = isPlayoffZone ? 'zone-playoff' : 'zone-advance';
+    advLegend.push({
+      cls: isPlayoffZone ? 'zone-playoff' : 'zone-advance',
+      color: isPlayoffZone ? '#22d3ee' : '#3b82f6',
+      text: `1º–${pass}º de cada grupo: ${isPlayoffZone ? 'Playoff de Acesso' : 'Avança'} p/ ${nextStage.name}`
+    });
+  }
 
   conns.forEach(cn => {
     const eff = getEffectiveSourceStage(cn, comp);
@@ -1357,24 +1410,25 @@ function getZoneMap(comp, stageIndex) {
 
     if (cn.direction === 'promotion') {
       promoConns.push(cn);
+      const labelAcesso = hasPlayoffZone ? 'Acesso direto' : 'Acesso';
       if (stage.type === 'league') {
         const start = 1, end = Math.min(n, count);
         for (let p = start; p <= end; p++) byPos[p] = 'zone-promotion';
-        legend.push({ cls: 'zone-promotion', color: '#10b981', text: `${start}º–${end}º: Acesso p/ ${tgtName}` });
+        promoLegend.push({ cls: 'zone-promotion', color: '#10b981', text: `${fmtRange(start, end)}: ${labelAcesso} p/ ${tgtName}` });
       } else if (stage.type === 'groups' && cn.sourceMode === 'group_top') {
         for (let p = 1; p <= count; p++) byGroupPos[p] = 'zone-promotion';
-        legend.push({ cls: 'zone-promotion', color: '#10b981', text: `Top ${count} de cada grupo: Acesso p/ ${tgtName}` });
+        promoLegend.push({ cls: 'zone-promotion', color: '#10b981', text: `Top ${count} de cada grupo: ${labelAcesso} p/ ${tgtName}` });
       } else if (stage.type === 'groups') {
         const end = Math.min(n, count);
         for (let p = 1; p <= end; p++) byPos[p] = 'zone-promotion';
-        legend.push({ cls: 'zone-promotion', color: '#10b981', text: `1º–${end}º (Geral): Acesso p/ ${tgtName}` });
+        promoLegend.push({ cls: 'zone-promotion', color: '#10b981', text: `${fmtRange(1, end)} (Geral): ${labelAcesso} p/ ${tgtName}` });
       }
     } else {
       relegConns.push(cn);
       if (stage.type === 'league') {
         const start = Math.max(1, n - count + 1);
         for (let p = start; p <= n; p++) byPos[p] = 'zone-relegation';
-        legend.push({ cls: 'zone-relegation', color: '#ef4444', text: `${start}º–${n}º: Rebaixado p/ ${tgtName}` });
+        relegLegend.push({ cls: 'zone-relegation', color: '#ef4444', text: `${fmtRange(start, n)}: Rebaixado p/ ${tgtName}` });
       } else if (stage.type === 'groups') {
         overallBottomCount = Math.max(overallBottomCount, count);
         const start = Math.max(1, n - count + 1);
@@ -1382,14 +1436,15 @@ function getZoneMap(comp, stageIndex) {
         const gSize = stage.groups?.[0]?.clubs?.length || 4;
         if (cn.sourceMode === 'group_bottom' && stage.groups.length > 0 && count === stage.groups.length) {
           byGroupPos[gSize] = 'zone-relegation';
-          legend.push({ cls: 'zone-relegation', color: '#ef4444', text: `Último de cada grupo (${count}): Rebaixado p/ ${tgtName}` });
+          relegLegend.push({ cls: 'zone-relegation', color: '#ef4444', text: `Último de cada grupo (${count}): Rebaixado p/ ${tgtName}` });
         } else {
-          legend.push({ cls: 'zone-relegation', color: '#ef4444', text: `${start}º–${n}º (Geral dos Grupos): Rebaixado p/ ${tgtName}` });
+          relegLegend.push({ cls: 'zone-relegation', color: '#ef4444', text: `${fmtRange(start, n)} (Geral dos Grupos): Rebaixado p/ ${tgtName}` });
         }
       }
     }
   });
 
+  const legend = [...promoLegend, ...advLegend, ...relegLegend];
   return { byPos, byGroupPos, overallBottomCount, legend, promoConns, relegConns };
 }
 
@@ -1404,10 +1459,63 @@ function resolveConnectionClubs(conn, comp) {
 
   if (stage.type === 'knockout') {
     const ranking = getKnockoutRanking(stage, comp);
-    const picked = conn.direction === 'promotion'
-      ? ranking.slice(0, count)
-      : ranking.slice(-count);
-    const ready = picked.length >= count || (isFinished && picked.length > 0);
+    if (conn.direction === 'promotion') {
+      const rounds = stage.koRounds || [];
+      if (!rounds.length) {
+        return { clubs: [], pending: true, stageName: stage.name, definedCount: 0, neededCount: count };
+      }
+      if (isFinished) {
+        const picked = ranking.slice(0, count);
+        return {
+          clubs: picked.map(r => ({ clubId: r.clubId, positionLabel: r.label, stageName: stage.name })),
+          pending: false,
+          stageName: stage.name,
+          definedCount: picked.length,
+          neededCount: count
+        };
+      }
+      const lastRd = rounds[rounds.length - 1];
+      const alive = [];
+      const decidedWinners = [];
+      const decidedLosers = [];
+      lastRd.ties.forEach(t => {
+        const st = getTieState(t);
+        if (st.winnerId) {
+          alive.push(st.winnerId);
+          decidedWinners.push(st.winnerId);
+          if (st.loserId) decidedLosers.push(st.loserId);
+        } else {
+          if (t.leg1?.home) alive.push(t.leg1.home);
+          if (t.leg1?.away) alive.push(t.leg1.away);
+        }
+      });
+      const labelProm = stage.isPlayoff ? 'Vencedor do Playoff' : `Classificado (${lastRd.name})`;
+      let picked = [];
+      if (alive.length <= count) {
+        const added = new Set();
+        const pushClub = (clubId, lbl) => {
+          if (!clubId || added.has(clubId) || picked.length >= count) return;
+          added.add(clubId);
+          picked.push({ clubId, positionLabel: lbl, stageName: stage.name });
+        };
+        alive.forEach(id => pushClub(id, labelProm));
+        decidedLosers.forEach(id => pushClub(id, `Classificado (${lastRd.name})`));
+        ranking.forEach(r => pushClub(r.clubId, r.label));
+      } else if (lastRd.ties.length === count) {
+        decidedWinners.forEach(id => {
+          picked.push({ clubId: id, positionLabel: labelProm, stageName: stage.name });
+        });
+      }
+      return {
+        clubs: picked,
+        pending: picked.length < count,
+        stageName: stage.name,
+        definedCount: picked.length,
+        neededCount: count
+      };
+    }
+    const picked = ranking.slice(-count);
+    const ready = isFinished && picked.length > 0;
     return {
       clubs: picked.map(r => ({ clubId: r.clubId, positionLabel: r.label, stageName: stage.name })),
       pending: !ready,
@@ -1572,12 +1680,23 @@ function updateStageAndCompStatus(comp, sIdx, autoAdvance = false) {
   }
 
   const stStatus = getStageResolvedStatus(stage);
+  const nextIsPlayoff = hasNext && !!comp.stages[sIdx + 1]?.isPlayoff;
+
   if (stStatus === 'finished') {
+    if (nextIsPlayoff && stage.type === 'league') {
+      const rows = computeStageStandings(stage);
+      comp.championId = rows[0]?.id || null;
+      comp.runnerUpId = rows[1]?.id || null;
+    }
     if (hasNext && autoAdvance && getStageResolvedStatus(comp.stages[sIdx + 1]) === 'pending') {
       startStage(comp.stages[sIdx + 1], getStageQualifiedIds(stage, true));
     }
     if (!hasNext) {
-      if (stage.type === 'knockout') {
+      if (stage.type === 'knockout' && stage.isPlayoff && sIdx > 0 && comp.stages[sIdx - 1].type === 'league') {
+        const prevRows = computeStageStandings(comp.stages[sIdx - 1]);
+        comp.championId = prevRows[0]?.id || null;
+        comp.runnerUpId = prevRows[1]?.id || null;
+      } else if (stage.type === 'knockout') {
         const rk = getKnockoutRanking(stage, comp);
         comp.championId = rk[0]?.clubId || null;
         comp.runnerUpId = rk[1]?.clubId || null;
@@ -1587,7 +1706,10 @@ function updateStageAndCompStatus(comp, sIdx, autoAdvance = false) {
         comp.runnerUpId = rows[1]?.id || null;
       }
     }
-  } else if (!hasNext) {
+  } else if (!hasNext && !stage.isPlayoff) {
+    comp.championId = null;
+    comp.runnerUpId = null;
+  } else if (nextIsPlayoff) {
     comp.championId = null;
     comp.runnerUpId = null;
   }
@@ -1768,10 +1890,13 @@ function renderPyramidCard(c) {
     const tgt = getComp(cn.toCompId)?.name || '?';
     const eff = getEffectiveSourceStage(cn, c);
     const originTxt = eff.stage ? eff.stage.name : 'auto';
+    const isPlayoffConn = cn.direction === 'promotion' && eff.stage && eff.stage.type === 'knockout' && !!eff.stage.isPlayoff;
     if (cn.direction === 'promotion') {
-      return `<div class="link-pill link-up">▲ ${cn.count} sobem → ${esc(tgt)} <small>(${esc(originTxt)})</small></div>`;
+      const verb = cn.count === 1 ? 'sobe' : 'sobem';
+      return `<div class="link-pill ${isPlayoffConn ? 'link-playoff' : 'link-up'}">▲ ${cn.count} ${verb} → ${esc(tgt)} <small>(${esc(originTxt)})</small></div>`;
     }
-    return `<div class="link-pill link-down">▼ ${cn.count} caem → ${esc(tgt)} <small>(${esc(originTxt)})</small></div>`;
+    const verb = cn.count === 1 ? 'cai' : 'caem';
+    return `<div class="link-pill link-down">▼ ${cn.count} ${verb} → ${esc(tgt)} <small>(${esc(originTxt)})</small></div>`;
   }).join('');
 
   return `
@@ -1849,23 +1974,53 @@ function openLinksModal(compId) {
   const conns = state.connections.filter(cn => cn.fromCompId === compId);
   const listHtml = conns.map(cn => {
     const res = resolveConnectionClubs(cn, c);
+    const eff = getEffectiveSourceStage(cn, c);
+    const isPlayoffConn = cn.direction === 'promotion' && eff.stage && eff.stage.type === 'knockout' && !!eff.stage.isPlayoff;
     const names = res.clubs.map(x => getClub(x.clubId)?.name).filter(Boolean).join(', ');
     const preview = res.clubs.length
       ? `Com os resultados atuais: ${cn.direction==='promotion'?'▲':'▼'} <strong>${esc(names)}</strong>`
       : `Aguardando definição na fase <strong>${esc(res.stageName)}</strong>`;
+    const mvCls = cn.direction === 'relegation' ? 'mv-relegation' : (isPlayoffConn ? 'mv-playoff' : 'mv-promotion');
+    const txtColor = res.pending ? '#fcd34d' : (isPlayoffConn ? '#a5f3fc' : '#a7f3d0');
     return `
-      <div class="move-item ${cn.direction==='relegation'?'mv-relegation':'mv-promotion'}" style="flex-direction:column;align-items:stretch;">
+      <div class="move-item ${mvCls}" style="flex-direction:column;align-items:stretch;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-          <div><strong>${cn.direction==='promotion'?'▲ Acesso':'▼ Rebaixamento'} (${cn.count})</strong> → ${esc(getComp(cn.toCompId)?.name || '?')} <small style="color:var(--muted);">[${esc(res.stageName)}]</small></div>
+          <div><strong>${cn.direction==='promotion'?(isPlayoffConn?'▲ Playoff de Acesso':'▲ Acesso'):'▼ Rebaixamento'} (${cn.count})</strong> → ${esc(getComp(cn.toCompId)?.name || '?')} <small style="color:var(--muted);">[${esc(res.stageName)}]</small></div>
           <button class="btn btn-xs btn-danger" onclick="removeConn('${compId}','${cn.id}')">Remover</button>
         </div>
-        <div style="font-size:12px;color:${res.pending?'#fcd34d':'#a7f3d0'};">${preview} ${res.pending?`<span class="badge b-amber">${res.definedCount||0}/${cn.count} definidos</span>`:''}</div>
+        <div style="font-size:12px;color:${txtColor};">${preview} ${res.pending?`<span class="badge b-amber">${res.definedCount||0}/${cn.count} definidos</span>`:''}</div>
       </div>
     `;
   }).join('') || '<div class="empty" style="padding:12px;">Nenhuma ligação configurada.</div>';
 
+  let helperAlert = '';
+  if (c.stages.length >= 2 && c.stages[0].type === 'league' && c.stages[1].type === 'knockout') {
+    const st0 = c.stages[0], st1 = c.stages[1];
+    const startPos = Math.max(1, Number(st0.advanceStartPos) || 1);
+    const directConns = conns.filter(cn => cn.direction === 'promotion' && getEffectiveSourceStage(cn, c).stageIndex === 0);
+    const directMax = directConns.length ? Math.max(...directConns.map(cn => Number(cn.count) || 0)) : 0;
+    const upper = state.competitions
+      .filter(x => x.id !== compId && x.level > 0 && c.level > 0 && x.level < c.level)
+      .sort((a, b) => b.level - a.level)[0];
+
+    if (directMax > 0 && startPos <= directMax) {
+      const newEnd = directMax + (Number(st0.advanceCount) || 4);
+      helperAlert = `<div class="alert alert-warn" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">
+        <span>Os <strong>${directMax} primeiros</strong> já têm acesso direto na Fase 1, mas a faixa do mata-mata ainda começa no <strong>${startPos}º</strong>.</span>
+        <button class="btn btn-xs btn-primary" onclick="fixPlayoffOverlap('${compId}',${directMax})">Ajustar p/ ${directMax + 1}º–${newEnd}º</button>
+      </div>`;
+    } else if ((st1.isPlayoff || startPos > 1) && !conns.some(cn => cn.direction === 'promotion') && upper) {
+      const directSpots = Math.max(0, startPos - 1);
+      helperAlert = `<div class="alert" style="background:rgba(6,182,212,0.14);border-color:rgba(34,211,238,0.45);color:#a5f3fc;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">
+        <span><strong>Playoff Inglês detectado:</strong> criar ${directSpots > 0 ? `${directSpots} acesso(s) direto(s) + ` : ''}1 vaga no playoff → <strong>${esc(upper.name)}</strong>?</span>
+        <button class="btn btn-xs btn-playoff" onclick="applyEnglandLinks('${compId}','${upper.id}')">Aplicar ligações</button>
+      </div>`;
+    }
+  }
+
   openModal(`Acessos / Quedas — ${c.name}`, `
-    <div class="alert alert-info">As ligações abaixo controlam as <strong>zonas em vermelho/verde nas tabelas</strong>, os badges <strong>▲ ACESSO no mata-mata</strong> e as trocas no encerramento da temporada.</div>
+    <div class="alert alert-info">As ligações abaixo controlam as <strong>zonas em vermelho/verde/turquesa nas tabelas</strong>, os badges <strong>▲ ACESSO no mata-mata</strong> e as trocas no encerramento da temporada.</div>
+    ${helperAlert}
     <div style="margin-bottom:12px;">${listHtml}</div>
     <div style="border:1px solid var(--border-hi);padding:12px;border-radius:8px;">
       <strong style="display:block;margin-bottom:8px;">+ Adicionar Ligação</strong>
@@ -1902,6 +2057,34 @@ function removeConn(compId, connId) {
   saveState(); openLinksModal(compId); render();
 }
 
+function fixPlayoffOverlap(compId, directCount) {
+  const c = getComp(compId);
+  if (!c || c.stages.length < 2) return;
+  c.stages[0].advanceStartPos = directCount + 1;
+  c.stages[1].isPlayoff = true;
+  saveState(); openLinksModal(compId); render();
+  toast(`Faixa do playoff ajustada para ${directCount + 1}º em diante!`);
+}
+
+function applyEnglandLinks(compId, upperCompId) {
+  const c = getComp(compId);
+  if (!c || c.stages.length < 2) return;
+  const st0 = c.stages[0], st1 = c.stages[1];
+  const directSpots = Math.max(0, (Number(st0.advanceStartPos) || 1) - 1);
+  if (directSpots > 0) {
+    state.connections.push({
+      id: uid('conn'), fromCompId: compId, toCompId: upperCompId,
+      direction: 'promotion', count: directSpots, sourceMode: 'stage', sourceStageId: st0.id
+    });
+  }
+  state.connections.push({
+    id: uid('conn'), fromCompId: compId, toCompId: upperCompId,
+    direction: 'promotion', count: 1, sourceMode: 'stage', sourceStageId: st1.id
+  });
+  saveState(); openLinksModal(compId); render();
+  toast('Ligações do Playoff Inglês criadas!');
+}
+
 /* ==========================================================================
    MODAL: CRIADOR/EDITOR DE COMPETIÇÕES E MÚLTIPLAS FASES
    ========================================================================== */
@@ -1927,12 +2110,13 @@ function openCompModal(compId = null) {
         </select>
       </div>
     </div>
-    <div style="display:flex;justify-content:space-between;align-items:center;margin:10px 0 8px;">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin:10px 0 8px;">
       <strong>Fases (${draftStages.length})</strong>
       <div class="btn-group">
         <button type="button" class="btn btn-xs btn-primary" onclick="addDraftStage('league')">+ Pontos Corridos</button>
         <button type="button" class="btn btn-xs btn-blue" onclick="addDraftStage('groups')">+ Grupos</button>
         <button type="button" class="btn btn-xs btn-gold" onclick="addDraftStage('knockout')">+ Mata-Mata</button>
+        <button type="button" class="btn btn-xs btn-playoff" onclick="applyEnglandPlayoffPreset()">Playoff Inglês</button>
       </div>
     </div>
     <div id="draftStagesWrap"></div>
@@ -1946,11 +2130,61 @@ function addDraftStage(type) { draftStages.push(createStage(type, { name: `Fase 
 function moveDraftStage(idx, d) { const n = idx + d; if (n < 0 || n >= draftStages.length) return; [draftStages[idx], draftStages[n]] = [draftStages[n], draftStages[idx]]; renderDraftStages(); }
 function removeDraftStage(idx) { if (draftStages.length <= 1) return toast('Mínimo 1 fase.', 'warn'); draftStages.splice(idx, 1); renderDraftStages(); }
 
+function applyEnglandPlayoffPreset() {
+  const oldLeague = draftStages.find(s => s.type === 'league');
+  const oldKO = draftStages.find(s => s.type === 'knockout');
+  const st1 = createStage('league', {
+    id: oldLeague?.id || uid('stg'),
+    name: 'Pontos Corridos',
+    turns: oldLeague ? (Number(oldLeague.turns) || 2) : 2,
+    ptsWin: oldLeague?.ptsWin ?? 3,
+    ptsDraw: oldLeague?.ptsDraw ?? 1,
+    ptsLoss: oldLeague?.ptsLoss ?? 0,
+    advanceStartPos: 3,
+    advanceCount: 4
+  });
+  const st2 = createStage('knockout', {
+    id: oldKO?.id || uid('stg'),
+    name: 'Playoff de Acesso',
+    twoLegs: true,
+    finalSingleLeg: true,
+    koSeeding: 'seeded',
+    endAtRemaining: 1,
+    isPlayoff: true
+  });
+  draftStages = [st1, st2];
+  renderDraftStages();
+  toast('Playoff Inglês aplicado: 3º–6º vão pro mata-mata (Semis ida/volta, Final única).');
+}
+
+function updateDraftRangeHint(i) {
+  const el = document.getElementById(`draftRangeHint_${i}`);
+  const s = draftStages[i];
+  if (!el || !s || s.type !== 'league') return;
+  if (i === draftStages.length - 1) {
+    el.style.color = 'var(--muted)';
+    el.innerHTML = 'Última fase (não há próxima fase para avançar).';
+    return;
+  }
+  const startPos = Math.max(1, Number(s.advanceStartPos) || 1);
+  const count = Math.max(1, Number(s.advanceCount) || 4);
+  const endPos = startPos + count - 1;
+  const nextIsPlayoff = draftStages[i + 1]?.type === 'knockout' && (draftStages[i + 1]?.isPlayoff || startPos > 1);
+  if (startPos > 1) {
+    const skipTxt = startPos - 1 === 1 ? '1º' : `1º–${startPos - 1}º`;
+    el.style.color = '#67e8f9';
+    el.innerHTML = `Faixa que avança: <strong>${startPos}º ao ${endPos}º</strong> (${count} clubes) — pula ${skipTxt} para acesso direto.`;
+  } else {
+    el.style.color = 'var(--muted)';
+    el.innerHTML = `Faixa que avança: <strong>1º ao ${endPos}º</strong> (${count} clubes)${nextIsPlayoff ? ' • Playoff de Acesso' : ''}.`;
+  }
+}
+
 function renderDraftStages() {
   document.getElementById('draftStagesWrap').innerHTML = draftStages.map((s, i) => `
-    <div class="stage-editor-card t-${s.type}">
+    <div class="stage-editor-card t-${s.type} ${s.isPlayoff ? 't-playoff' : ''}">
       <div class="stage-editor-head">
-        <span style="font-weight:800;">Fase ${i + 1}: ${stageTypeLabel(s.type)}</span>
+        <span style="font-weight:800;">Fase ${i + 1}: ${s.isPlayoff ? 'Playoff de Acesso' : stageTypeLabel(s.type)}</span>
         <div class="btn-group">
           <button type="button" class="btn btn-xs" onclick="moveDraftStage(${i},-1)">▲</button>
           <button type="button" class="btn btn-xs" onclick="moveDraftStage(${i},1)">▼</button>
@@ -1960,7 +2194,10 @@ function renderDraftStages() {
       <div class="form-grid">
         <div><label>Nome</label><input type="text" value="${esc(s.name)}" oninput="draftStages[${i}].name=this.value;renderHowItWorks();"></div>
         ${s.type !== 'knockout' ? `<div><label>Turnos</label><select onchange="draftStages[${i}].turns=Number(this.value);renderHowItWorks();">${[1,2,3,4].map(t=>`<option value="${t}" ${s.turns===t?'selected':''}>${t} turno${t>1?'s':''}</option>`).join('')}</select></div>` : ''}
-        ${s.type === 'league' ? `<div><label>Avançam p/ próxima</label><input type="number" min="2" value="${s.advanceCount||4}" oninput="draftStages[${i}].advanceCount=Number(this.value);renderHowItWorks();"></div>` : ''}
+        ${s.type === 'league' ? `
+          <div><label>A partir da pos.</label><input type="number" min="1" value="${Math.max(1, Number(s.advanceStartPos)||1)}" oninput="draftStages[${i}].advanceStartPos=Math.max(1,Number(this.value)||1);updateDraftRangeHint(${i});renderHowItWorks();"></div>
+          <div><label>Avançam p/ próxima</label><input type="number" min="2" value="${s.advanceCount||4}" oninput="draftStages[${i}].advanceCount=Math.max(2,Number(this.value)||2);updateDraftRangeHint(${i});renderHowItWorks();"></div>
+        ` : ''}
         ${s.type === 'groups' ? `
           <div><label>Grupos</label><input type="number" min="2" max="12" value="${s.groupCount||4}" oninput="draftStages[${i}].groupCount=Number(this.value);renderHowItWorks();"></div>
           <div><label>Passam p/ grupo</label><input type="number" min="1" max="6" value="${s.passPerGroup||2}" oninput="draftStages[${i}].passPerGroup=Number(this.value);renderHowItWorks();"></div>
@@ -1969,10 +2206,13 @@ function renderDraftStages() {
         ${s.type === 'knockout' ? `
           <div><label>Formato</label><select onchange="draftStages[${i}].twoLegs=this.value==='true';renderHowItWorks();"><option value="true" ${s.twoLegs?'selected':''}>Ida e Volta</option><option value="false" ${!s.twoLegs?'selected':''}>Jogo Único</option></select></div>
           <div><label>Final única?</label><select onchange="draftStages[${i}].finalSingleLeg=this.value==='true';renderHowItWorks();"><option value="false" ${!s.finalSingleLeg?'selected':''}>Não</option><option value="true" ${s.finalSingleLeg?'selected':''}>Sim</option></select></div>
+          <div><label>Função da fase</label><select onchange="draftStages[${i}].isPlayoff=this.value==='true';renderDraftStages();"><option value="false" ${!s.isPlayoff?'selected':''}>Decide Campeão</option><option value="true" ${s.isPlayoff?'selected':''}>Playoff de Acesso</option></select></div>
         ` : ''}
       </div>
+      ${s.type === 'league' ? `<div id="draftRangeHint_${i}" style="font-size:11.5px;margin-top:2px;"></div>` : ''}
     </div>
   `).join('');
+  draftStages.forEach((s, i) => { if (s.type === 'league') updateDraftRangeHint(i); });
   renderHowItWorks();
 }
 
@@ -1981,8 +2221,26 @@ function renderHowItWorks() {
   let n = c ? c.participants.length : (parseClubListText(document.getElementById('mcClubs')?.value || '').length || 12);
   const txt = draftStages.map((s, i) => {
     const isLast = i === draftStages.length - 1;
-    const out = s.type === 'league' ? (isLast ? 1 : Math.min(n, s.advanceCount || 4)) : s.type === 'groups' ? ((Number(s.groupCount)||2) * (Number(s.passPerGroup)||2) + (Number(s.bestThirds)||0)) : 1;
-    const line = `<strong>${i+1}. ${esc(s.name)}</strong> (${stageTypeLabel(s.type)}): ${n} clubes → ${isLast && out===1 ? 'Campeão' : out + ' avançam'}.`;
+    let out, line;
+    if (s.type === 'league') {
+      const startPos = Math.max(1, Number(s.advanceStartPos) || 1);
+      const count = Math.max(0, Number(s.advanceCount) || 4);
+      const endPos = Math.min(n, startPos + count - 1);
+      out = isLast ? 1 : (startPos <= n ? Math.max(0, endPos - startPos + 1) : 0);
+      if (isLast) {
+        line = `<strong>${i+1}. ${esc(s.name)}</strong> (${stageTypeLabel(s.type)}): ${n} clubes → Campeão.`;
+      } else if (startPos > 1) {
+        line = `<strong>${i+1}. ${esc(s.name)}</strong> (${stageTypeLabel(s.type)}): ${n} clubes → ${startPos}º–${endPos}º (${out} clubes) avançam.`;
+      } else {
+        line = `<strong>${i+1}. ${esc(s.name)}</strong> (${stageTypeLabel(s.type)}): ${n} clubes → ${out} avançam.`;
+      }
+    } else if (s.type === 'groups') {
+      out = (Number(s.groupCount)||2) * (Number(s.passPerGroup)||2) + (Number(s.bestThirds)||0);
+      line = `<strong>${i+1}. ${esc(s.name)}</strong> (${stageTypeLabel(s.type)}): ${n} clubes → ${out} avançam.`;
+    } else {
+      out = 1;
+      line = `<strong>${i+1}. ${esc(s.name)}</strong> (${s.isPlayoff ? 'Playoff de Acesso' : stageTypeLabel(s.type)}): ${n} clubes → ${s.isPlayoff ? 'Vencedor do Playoff (Campeão = fase anterior)' : 'Campeão'}.`;
+    }
     n = out;
     return line;
   }).join('<br>');
@@ -2130,6 +2388,7 @@ function renderTableRows(rows, zoneObj, showGroupCol) {
             const zCls = zoneObj[pos] || 'zone-mid';
             const ind = zCls === 'zone-relegation' ? '<span class="pos-ind down">▼</span>'
               : zCls === 'zone-promotion' ? '<span class="pos-ind up">▲</span>'
+              : zCls === 'zone-playoff' ? '<span class="pos-ind playoff">▲</span>'
               : zCls === 'zone-advance' ? '<span class="pos-ind adv">◆</span>' : '';
             return `
               <tr class="${zCls}">
@@ -2162,14 +2421,14 @@ function renderKnockoutStage(comp, stage, sIdx) {
   return `
     <div class="card">
       <div class="card-title">
-        <span>${esc(stage.name)} ${comp.championId && sIdx===comp.stages.length-1 ? `<span class="badge b-gold">🏆 ${esc(getClub(comp.championId)?.name)}</span>` : ''}</span>
+        <span>${esc(stage.name)} ${stage.isPlayoff ? `<span class="badge b-playoff">Playoff de Acesso</span>` : ''} ${comp.championId && sIdx===comp.stages.length-1 && !stage.isPlayoff ? `<span class="badge b-gold">🏆 ${esc(getClub(comp.championId)?.name)}</span>` : ''}</span>
         <div class="btn-group">
           ${stStatus !== 'finished' ? `<button class="btn btn-sm btn-primary" onclick="simNextStepKO('${comp.id}',${sIdx})">▶ Simular Próximo Passo</button>` : ''}
           ${stStatus !== 'finished' ? `<button class="btn btn-sm btn-amber" onclick="simWholeStage('${comp.id}',${sIdx},false);saveState();toast('Mata-mata concluído!');render();">⚡ ${isCup ? 'Simular Toda a Copa' : 'Simular Todo o Mata-Mata'}</button>` : ''}
         </div>
       </div>
 
-      ${promoCount > 0 ? `<div class="alert alert-ok">▲ <strong>Acesso direto via Mata-Mata:</strong> os <strong>${promoCount} melhores</strong> desta fase garantem vaga em <strong>${esc(promoTarget)}</strong>!</div>` : ''}
+      ${promoCount > 0 ? `<div class="alert ${stage.isPlayoff ? '' : 'alert-ok'}" ${stage.isPlayoff ? 'style="background:rgba(6,182,212,0.14);border-color:rgba(34,211,238,0.45);color:#a5f3fc;"' : ''}>▲ <strong>${stage.isPlayoff ? 'Playoff de Acesso' : 'Acesso direto via Mata-Mata'}:</strong> ${promoCount === 1 ? 'o <strong>vencedor (1º)</strong>' : `os <strong>${promoCount} melhores</strong>`} desta fase ${promoCount === 1 ? 'garante' : 'garantem'} vaga em <strong>${esc(promoTarget)}</strong>!</div>` : ''}
 
       ${stage.koRounds.map((rd, rIdx) => {
         const isLast = rIdx === stage.koRounds.length - 1;
@@ -2183,7 +2442,7 @@ function renderKnockoutStage(comp, stage, sIdx) {
             <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
               <div style="font-size:13px;font-weight:800;color:var(--green-hi);">
                 ${esc(rd.name)} <span class="badge">${rd.twoLegs ? 'Ida e Volta' : 'Jogo Único'}</span>
-                ${roundDecidesPromo ? `<span class="badge b-green">Vencedor garante ▲ ACESSO</span>` : ''}
+                ${roundDecidesPromo ? `<span class="badge ${stage.isPlayoff ? 'b-playoff' : 'b-green'}">${promoCount === 1 ? 'Vencedor garante ▲ ACESSO' : 'Vencedores garantem ▲ ACESSO'}</span>` : ''}
               </div>
               ${isLast ? `
                 <div class="btn-group">
@@ -2198,14 +2457,14 @@ function renderKnockoutStage(comp, stage, sIdx) {
               const st = getTieState(t);
               const h1 = getClub(t.leg1.home)?.name || '—';
               const a1 = getClub(t.leg1.away)?.name || 'BYE';
-              const winnerGotPromo = st.winnerId && promoSet.has(st.winnerId) && roundDecidesPromo;
+              const winnerGotPromo = !!st.winnerId && roundDecidesPromo;
 
               return `
                 <div class="tie-card">
                   <div class="tie-head">
                     <strong style="font-size:13px;">${esc(h1)} <span style="color:var(--muted);font-weight:400;">vs</span> ${esc(a1)}</strong>
                     <div style="display:flex;gap:5px;flex-wrap:wrap;">
-                      ${winnerGotPromo ? `<span class="badge b-green">▲ ACESSO: ${esc(getClub(st.winnerId)?.name)}</span>` : ''}
+                      ${winnerGotPromo ? `<span class="badge ${stage.isPlayoff ? 'b-playoff' : 'b-green'}">▲ ACESSO: ${esc(getClub(st.winnerId)?.name)}</span>` : ''}
                       ${st.winnerId ? `<span class="badge b-blue">Classificado: ${esc(getClub(st.winnerId)?.name)}</span>` : st.status==='need_pen' ? `<span class="badge b-gold">Empate no agregado</span>` : `<span class="badge">Em aberto</span>`}
                     </div>
                   </div>
