@@ -1,0 +1,2596 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0b0f14">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>Simulador de Futebol</title>
+  <style>
+    /* ==========================================================================
+       DESIGN SYSTEM — SIMULADOR DE FUTEBOL (OFFLINE, ZERO DEPENDÊNCIAS)
+       ========================================================================== */
+    :root {
+      --bg: #0b0f14;
+      --card: #121821;
+      --card-hi: #18202c;
+      --input: #0e141c;
+      --border: #243040;
+      --border-hi: #334358;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --green: #10b981;
+      --green-hi: #22c55e;
+      --blue: #3b82f6;
+      --gold: #eab308;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --radius: 10px;
+      --radius-sm: 6px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 14px;
+      line-height: 1.45;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    /* ==========================================================================
+       NAVEGAÇÃO: TOPBAR DESKTOP + BOTTOM NAV MOBILE (5 ABAS)
+       ========================================================================== */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 80;
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 10px; }
+
+    .brand-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, var(--green), #047857);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 17px;
+      flex-shrink: 0;
+    }
+
+    .brand h1 { margin: 0; font-size: 15.5px; font-weight: 800; letter-spacing: 0.2px; }
+    .brand small { display: block; font-size: 11px; color: var(--green-hi); font-weight: 700; }
+
+    .desktop-nav { display: flex; gap: 4px; }
+
+    .nav-item {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 13px;
+      padding: 8px 13px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .nav-item:hover { background: rgba(255,255,255,0.05); color: var(--text); }
+    .nav-item.active { background: rgba(16,185,129,0.16); color: var(--green-hi); }
+
+    .bottom-nav {
+      display: none;
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 90;
+      background: var(--card);
+      border-top: 1px solid var(--border);
+      padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
+      grid-template-columns: repeat(5, 1fr);
+    }
+
+    .bottom-nav .nav-item {
+      flex-direction: column;
+      gap: 2px;
+      padding: 6px 2px;
+      font-size: 11px;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .bottom-nav .nav-item .ico { font-size: 17px; line-height: 1; }
+
+    .container { max-width: 1140px; margin: 0 auto; padding: 18px 14px 48px; }
+
+    @media (max-width: 780px) {
+      .desktop-nav { display: none; }
+      .bottom-nav { display: grid; }
+      .container { padding: 14px 10px 92px; }
+    }
+
+    /* ==========================================================================
+       COMPONENTES BÁSICOS
+       ========================================================================== */
+    .header-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .page-title { margin: 0; font-size: 19px; font-weight: 800; }
+    .page-sub { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+
+    .card-title {
+      font-size: 14.5px;
+      font-weight: 800;
+      margin: 0 0 10px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 13px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-hi);
+      background: var(--card-hi);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn:hover { background: #222e3e; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; }
+    .btn-xs { padding: 4px 8px; font-size: 11.5px; }
+    .btn-primary { background: var(--green); border-color: var(--green); color: #041b12; }
+    .btn-primary:hover { background: var(--green-hi); }
+    .btn-blue { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .btn-amber { background: var(--amber); border-color: var(--amber); color: #1c1100; }
+    .btn-gold { background: rgba(234,179,8,0.16); border-color: var(--gold); color: #fde047; }
+    .btn-danger { background: rgba(239,68,68,0.14); border-color: var(--red); color: #fca5a5; }
+    .btn-danger:hover { background: var(--red); color: #fff; }
+
+    .btn-group { display: flex; flex-wrap: wrap; gap: 7px; }
+
+    .pill-bar {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      margin-bottom: 12px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .pill {
+      border: 1px solid var(--border-hi);
+      background: var(--card);
+      color: var(--muted);
+      padding: 8px 13px;
+      border-radius: 99px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .pill.active { background: var(--green); border-color: var(--green); color: #041b12; }
+
+    /* Stepper de Múltiplas Fases */
+    .stepper {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 10px;
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      margin-bottom: 12px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .step-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 99px;
+      border: 1px solid var(--border-hi);
+      background: var(--card);
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .step-btn.active { border-color: var(--green-hi); color: var(--text); background: rgba(16,185,129,0.16); }
+    .step-btn.done { border-color: rgba(34,197,94,0.45); color: var(--green-hi); }
+    .step-arrow { color: var(--border-hi); font-size: 13px; font-weight: 800; }
+
+    .subtabs {
+      display: flex;
+      gap: 4px;
+      background: var(--input);
+      padding: 4px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+
+    .subtab {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 8px 6px;
+      border-radius: 5px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .subtab.active { background: var(--card-hi); color: var(--green-hi); }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 99px;
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--card-hi);
+      color: var(--muted);
+    }
+
+    .b-green { background: rgba(16,185,129,0.20); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.35); }
+    .b-blue { background: rgba(59,130,246,0.20); color: #93c5fd; border: 1px solid rgba(59,130,246,0.35); }
+    .b-gold { background: rgba(234,179,8,0.20); color: #fde047; border: 1px solid rgba(234,179,8,0.35); }
+    .b-amber { background: rgba(245,158,11,0.20); color: #fcd34d; border: 1px solid rgba(245,158,11,0.35); }
+    .b-red { background: rgba(239,68,68,0.22); color: #fca5a5; border: 1px solid rgba(239,68,68,0.4); }
+
+    .alert {
+      padding: 10px 13px;
+      border-radius: var(--radius-sm);
+      font-size: 12.5px;
+      margin-bottom: 12px;
+      border: 1px solid transparent;
+    }
+
+    .alert-warn { background: rgba(245,158,11,0.12); border-color: rgba(245,158,11,0.4); color: #fcd34d; }
+    .alert-ok { background: rgba(16,185,129,0.12); border-color: rgba(16,185,129,0.4); color: #6ee7b7; }
+    .alert-info { background: rgba(59,130,246,0.12); border-color: rgba(59,130,246,0.4); color: #93c5fd; }
+
+    .changes-banner {
+      background: linear-gradient(180deg, rgba(16,185,129,0.12), var(--card));
+      border: 1px solid rgba(16,185,129,0.45);
+      border-radius: var(--radius);
+      padding: 13px 14px;
+      margin-bottom: 14px;
+    }
+
+    .move-item {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      background: var(--input);
+      border: 1px solid var(--border);
+      margin-bottom: 6px;
+      font-size: 13px;
+    }
+
+    .move-item.mv-promotion { border-left: 4px solid var(--green-hi); }
+    .move-item.mv-relegation { border-left: 4px solid var(--red); }
+
+    /* ==========================================================================
+       FORMULÁRIOS E PIPELINE DE FASES
+       ========================================================================== */
+    label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+
+    input[type="text"], input[type="number"], select, textarea {
+      width: 100%;
+      padding: 9px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--input);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13.5px;
+    }
+
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--green-hi); }
+    textarea { resize: vertical; min-height: 92px; }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .stage-editor-card {
+      background: var(--input);
+      border: 1px solid var(--border-hi);
+      border-left: 4px solid var(--green);
+      border-radius: var(--radius-sm);
+      padding: 11px;
+      margin-bottom: 10px;
+    }
+
+    .stage-editor-card.t-groups { border-left-color: var(--blue); }
+    .stage-editor-card.t-knockout { border-left-color: var(--gold); }
+
+    .stage-editor-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 9px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .summary-box {
+      background: rgba(16,185,129,0.09);
+      border: 1px solid rgba(16,185,129,0.4);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font-size: 12.5px;
+      color: #d1fae5;
+      margin-top: 10px;
+    }
+
+    /* ==========================================================================
+       PIRÂMIDE VISUAL
+       ========================================================================== */
+    .level-block {
+      border: 1px dashed var(--border-hi);
+      border-radius: var(--radius);
+      padding: 12px;
+      margin-bottom: 14px;
+      background: rgba(255,255,255,0.015);
+    }
+
+    .level-header {
+      font-size: 11.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--green-hi);
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .level-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; }
+
+    .league-card {
+      background: var(--card);
+      border: 1px solid var(--border-hi);
+      border-top: 3px solid var(--green);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .league-card.cup-card { border-top-color: var(--gold); }
+
+    .link-pill { font-size: 11.5px; padding: 5px 8px; border-radius: 5px; font-weight: 600; }
+    .link-up { background: rgba(16,185,129,0.14); color: #6ee7b7; border-left: 3px solid var(--green-hi); }
+    .link-down { background: rgba(239,68,68,0.16); color: #fca5a5; border-left: 3px solid var(--red); }
+
+    .pyramid-arrow { text-align: center; color: var(--muted); font-size: 12px; font-weight: 700; margin: -6px 0 8px; }
+
+    /* ==========================================================================
+       TABELAS E ZONAS (ALTA ESPECIFICIDADE — IMPOSSÍVEL SOBRESCREVER)
+       ========================================================================== */
+    .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 490px; }
+    th, td { padding: 8px 9px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { background: #0e141c; color: var(--muted); font-size: 11px; text-transform: uppercase; font-weight: 800; }
+    tr:last-child td { border-bottom: none; }
+    td.num, th.num { text-align: center; }
+
+    tr.zone-mid td:first-child { border-left: 4px solid transparent; }
+
+    tr.zone-relegation td { background-color: rgba(239, 68, 68, 0.24) !important; color: #fecaca; }
+    tr.zone-relegation td:first-child { border-left: 4px solid #ef4444 !important; color: #fca5a5 !important; font-weight: 800; }
+    tr.zone-relegation:hover td { background-color: rgba(239, 68, 68, 0.34) !important; }
+
+    tr.zone-promotion td { background-color: rgba(16, 185, 129, 0.20) !important; }
+    tr.zone-promotion td:first-child { border-left: 4px solid #10b981 !important; color: #6ee7b7 !important; font-weight: 800; }
+    tr.zone-promotion:hover td { background-color: rgba(16, 185, 129, 0.30) !important; }
+
+    tr.zone-advance td { background-color: rgba(59, 130, 246, 0.16) !important; }
+    tr.zone-advance td:first-child { border-left: 4px solid #3b82f6 !important; color: #93c5fd !important; font-weight: 700; }
+    tr.zone-advance:hover td { background-color: rgba(59, 130, 246, 0.26) !important; }
+
+    tr.zone-playoff td { background-color: rgba(245, 158, 11, 0.18) !important; }
+    tr.zone-playoff td:first-child { border-left: 4px solid #f59e0b !important; color: #fcd34d !important; font-weight: 700; }
+    tr.zone-playoff:hover td { background-color: rgba(245, 158, 11, 0.28) !important; }
+
+    .pos-ind { font-size: 10px; margin-left: 3px; vertical-align: middle; }
+    .pos-ind.up { color: #6ee7b7; }
+    .pos-ind.down { color: #fca5a5; }
+    .pos-ind.adv { color: #93c5fd; }
+
+    .club-name { font-weight: 700; color: var(--text); }
+
+    .legend-box {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+      margin-top: 10px;
+      padding: 9px 11px;
+      background: var(--input);
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      font-size: 12px;
+    }
+
+    .legend-item { display: flex; align-items: center; gap: 6px; }
+    .dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+
+    /* ==========================================================================
+       PARTIDAS E BLOCOS DE IDA / VOLTA SEPARADOS
+       ========================================================================== */
+    .match-row {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr auto;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 10px;
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      margin-bottom: 7px;
+    }
+
+    .m-team { display: flex; align-items: center; font-weight: 700; font-size: 13px; min-width: 0; }
+    .m-team.home { justify-content: flex-end; text-align: right; }
+    .m-team span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .m-score { display: flex; align-items: center; gap: 4px; }
+
+    .score-box { width: 42px !important; padding: 5px 2px !important; text-align: center; font-weight: 800; font-size: 14px !important; }
+    .nota-input { width: 68px !important; padding: 5px 6px !important; text-align: center; font-weight: 800; }
+
+    .tie-card {
+      background: var(--input);
+      border: 1px solid var(--border-hi);
+      border-radius: var(--radius-sm);
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+
+    .tie-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .leg-row {
+      display: grid;
+      grid-template-columns: 56px 1fr auto 1fr auto;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 8px;
+      background: rgba(255,255,255,0.02);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      margin-bottom: 6px;
+    }
+
+    .leg-row:last-of-type { margin-bottom: 0; }
+
+    .leg-tag {
+      font-size: 10.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      text-align: center;
+      padding: 3px 5px;
+      border-radius: 4px;
+    }
+
+    .leg-tag.ida { background: rgba(59,130,246,0.18); color: #60a5fa; }
+    .leg-tag.volta { background: rgba(245,158,11,0.18); color: #fbbf24; }
+    .leg-tag.unico { background: rgba(16,185,129,0.18); color: var(--green-hi); }
+
+    .pen-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 7px;
+      padding: 8px 10px;
+      background: rgba(234,179,8,0.08);
+      border: 1px solid rgba(234,179,8,0.35);
+      border-radius: 5px;
+      font-size: 12px;
+    }
+
+    .tie-agg {
+      margin-top: 7px;
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    @media (max-width: 560px) {
+      .match-row { grid-template-columns: 1fr auto 1fr; padding: 8px; }
+      .leg-row { grid-template-columns: 48px 1fr auto 1fr; padding: 6px; }
+      .m-act { grid-column: 1 / -1; display: flex; justify-content: center; }
+    }
+
+    .welcome-box {
+      max-width: 640px;
+      margin: 26px auto;
+      text-align: center;
+      background: var(--card);
+      border: 1px solid var(--border-hi);
+      border-radius: 14px;
+      padding: 28px 20px;
+    }
+
+    .welcome-box h2 { margin: 8px 0 6px; font-size: 22px; }
+    .welcome-box p { color: var(--muted); margin: 0 0 20px; font-size: 13.5px; }
+    .welcome-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    .welcome-actions .btn { padding: 14px; font-size: 14px; }
+
+    .modal-bg {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.78);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+    }
+
+    .modal-bg.open { display: flex; }
+
+    .modal {
+      background: var(--card);
+      border: 1px solid var(--border-hi);
+      border-radius: var(--radius);
+      width: 100%;
+      max-width: 740px;
+      max-height: 92vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .modal-head {
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 800;
+      font-size: 15px;
+    }
+
+    .modal-body { padding: 15px 16px; overflow-y: auto; flex: 1; }
+    .modal-foot { padding: 11px 16px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+
+    .toast-wrap { position: fixed; bottom: 72px; right: 14px; z-index: 300; display: flex; flex-direction: column; gap: 7px; max-width: 320px; }
+    .toast { background: #162330; border: 1px solid var(--green-hi); color: #fff; padding: 9px 13px; border-radius: var(--radius-sm); font-size: 12.5px; font-weight: 700; box-shadow: 0 6px 18px rgba(0,0,0,0.45); }
+    .toast.err { border-color: var(--red); }
+    .toast.warn { border-color: var(--amber); }
+
+    .empty { text-align: center; padding: 24px 14px; color: var(--muted); border: 1px dashed var(--border); border-radius: var(--radius-sm); font-size: 13px; }
+  </style>
+</head>
+<body>
+
+  <!-- TOPBAR -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">⚽</div>
+      <div>
+        <h1>Simulador de Futebol</h1>
+        <small id="seasonLabel">TEMPORADA 2026</small>
+      </div>
+    </div>
+    <nav class="desktop-nav" id="desktopNav"></nav>
+  </header>
+
+  <!-- CONTEÚDO -->
+  <main id="app" class="container"></main>
+
+  <!-- BARRA INFERIOR MOBILE -->
+  <nav class="bottom-nav" id="bottomNav"></nav>
+
+  <!-- MODAL -->
+  <div id="modalBg" class="modal-bg" onclick="if(event.target===this) closeModal()">
+    <div class="modal">
+      <div class="modal-head">
+        <span id="modalTitle">Modal</span>
+        <button class="btn btn-xs" onclick="closeModal()">✕</button>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+      <div id="modalFoot" class="modal-foot"></div>
+    </div>
+  </div>
+
+  <!-- TOASTS -->
+  <div id="toastWrap" class="toast-wrap"></div>
+
+<script>
+/* ==========================================================================
+   SIMULADOR DE FUTEBOL — VERSÃO REVISADA (ZONAS EM VERMELHO + ACESSO MATA-MATA)
+   ========================================================================== */
+
+const STORAGE_KEY = 'simulador_de_futebol_v5';
+
+const TABS = [
+  { id: 'sistema', label: 'Sistema', icon: '🔺' },
+  { id: 'competicoes', label: 'Competições', icon: '🏆' },
+  { id: 'clubes', label: 'Clubes', icon: '📋' },
+  { id: 'historico', label: 'Histórico', icon: '📜' },
+  { id: 'backup', label: 'Backup', icon: '💾' }
+];
+
+let ui = {
+  tab: 'sistema',
+  compId: '',
+  stageIdx: 0,
+  compView: 'play', // 'play' | 'config'
+  groupView: 'groups', // 'groups' | 'overall'
+  round: 1,
+  clubSearch: '',
+  histSub: 'temporadas',
+  histYear: null,
+  histTitleCompFilter: 'all',
+  histMoveSearch: '',
+  histMoveFilter: 'all',
+  startedScratch: false
+};
+
+function emptyState() {
+  return {
+    appName: 'Simulador de Futebol',
+    seasonYear: 2026,
+    clubs: [],        // { id, name, rating (0.0 - 10.0) }
+    competitions: [], // { id, name, level, participants[], stages[], championId, runnerUpId }
+    connections: [],  // { id, fromCompId, toCompId, direction: 'promotion'|'relegation', count, sourceMode: 'auto'|'stage'|'group_top'|'group_bottom', sourceStageId }
+    lastMovements: [],
+    history: []
+  };
+}
+
+let state = loadState();
+
+/* ==========================================================================
+   UTILITÁRIOS E PERSISTÊNCIA
+   ========================================================================== */
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return emptyState();
+    const parsed = Object.assign(emptyState(), JSON.parse(raw));
+    parsed.appName = 'Simulador de Futebol';
+    parsed.clubs = (parsed.clubs || []).map(c => ({
+      id: c.id, name: String(c.name || ''), rating: clampRating(c.rating ?? 5.0)
+    }));
+    parsed.competitions = (parsed.competitions || []).map(c => ({
+      ...c,
+      level: Number(c.level ?? 1),
+      participants: Array.isArray(c.participants) ? c.participants : [],
+      stages: Array.isArray(c.stages) ? c.stages : []
+    }));
+    parsed.connections = (parsed.connections || []).map(cn => ({
+      id: cn.id || uid('conn'),
+      fromCompId: cn.fromCompId,
+      toCompId: cn.toCompId,
+      direction: cn.direction === 'relegation' ? 'relegation' : 'promotion',
+      count: Math.max(1, Number(cn.count) || 1),
+      sourceMode: cn.sourceMode || 'auto',
+      sourceStageId: cn.sourceStageId || ''
+    }));
+    parsed.lastMovements = Array.isArray(parsed.lastMovements) ? parsed.lastMovements : [];
+    parsed.history = Array.isArray(parsed.history) ? parsed.history : [];
+    return parsed;
+  } catch (e) {
+    return emptyState();
+  }
+}
+
+function saveState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (e) {
+    toast('Erro ao salvar no navegador. Exporte um backup JSON.', 'err');
+  }
+}
+
+function uid(p = 'id') {
+  return p + '_' + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-3);
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[m]);
+}
+
+function clampRating(val) {
+  const n = Number(val);
+  if (Number.isNaN(n)) return 5.0;
+  return Math.round(Math.max(0, Math.min(10, n)) * 10) / 10;
+}
+
+function fmtRating(n) { return clampRating(n).toFixed(1); }
+
+function toast(msg, type = 'ok') {
+  const wrap = document.getElementById('toastWrap');
+  const el = document.createElement('div');
+  el.className = 'toast ' + (type === 'err' ? 'err' : type === 'warn' ? 'warn' : '');
+  el.textContent = msg;
+  wrap.appendChild(el);
+  setTimeout(() => el.remove(), 3500);
+}
+
+function openModal(title, body, foot = '') {
+  document.getElementById('modalTitle').textContent = title;
+  document.getElementById('modalBody').innerHTML = body;
+  document.getElementById('modalFoot').innerHTML = foot;
+  document.getElementById('modalBg').classList.add('open');
+}
+
+function closeModal() { document.getElementById('modalBg').classList.remove('open'); }
+function getClub(id) { return state.clubs.find(c => c.id === id); }
+function getComp(id) { return state.competitions.find(c => c.id === id); }
+
+function parseClubListText(raw) {
+  return String(raw || '').split(/[\n,;]+/)
+    .map(s => s.replace(/^\s*\d+[\.\-\)\s]+/, '').trim())
+    .filter(Boolean);
+}
+
+function addClubsFromNames(names, defaultRating = 5.0) {
+  const ids = [];
+  names.forEach(name => {
+    let existing = state.clubs.find(c => c.name.toLowerCase() === name.toLowerCase());
+    if (!existing) {
+      existing = { id: uid('clb'), name, rating: clampRating(defaultRating) };
+      state.clubs.push(existing);
+    }
+    if (!ids.includes(existing.id)) ids.push(existing.id);
+  });
+  return ids;
+}
+
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/* ==========================================================================
+   FÁBRICA DE FASES (STAGE PIPELINE)
+   ========================================================================== */
+function createStage(type, overrides = {}) {
+  const base = {
+    id: uid('stg'),
+    type, // 'league' | 'groups' | 'knockout'
+    name: type === 'league' ? 'Pontos Corridos' : type === 'groups' ? 'Fase de Grupos' : 'Mata-Mata',
+    participants: [],
+    turns: 1,
+    ptsWin: 3, ptsDraw: 1, ptsLoss: 0,
+    advanceCount: 4,
+    groupCount: 4,
+    seeding: 'rating',
+    passPerGroup: 2,
+    bestThirds: 0,
+    groups: [],
+    matches: [],
+    twoLegs: true,
+    finalSingleLeg: false,
+    koSeeding: 'seeded',
+    endAtRemaining: 1,
+    koRounds: []
+  };
+  return Object.assign(base, overrides);
+}
+
+function stageTypeLabel(t) {
+  if (t === 'league') return 'Pontos Corridos';
+  if (t === 'groups') return 'Fase de Grupos';
+  return 'Mata-Mata';
+}
+
+function compPipelineSummary(c) {
+  if (!c.stages || !c.stages.length) return 'Sem fases';
+  return c.stages.map(s => stageTypeLabel(s.type)).join(' → ');
+}
+
+/* ==========================================================================
+   MODELO DE EXEMPLO (EVIDENCIA OS 2 CONCERTOS: REBAIXAMENTO + ACESSO MATA-MATA)
+   ========================================================================== */
+function loadExampleSystem() {
+  const s = emptyState();
+
+  const mk = (arr, pfx) => arr.map((x, i) => ({ id: pfx + i, name: x[0], rating: x[1] }));
+
+  // 12 clubes na Série A
+  const clubsA = mk([
+    ['Flamengo', 8.6], ['Palmeiras', 8.5], ['São Paulo', 8.1], ['Corinthians', 7.8],
+    ['Atlético-MG', 8.2], ['Cruzeiro', 7.7], ['Grêmio', 7.6], ['Internacional', 7.8],
+    ['Botafogo', 8.0], ['Fluminense', 7.5], ['Vasco', 7.3], ['Santos', 7.2]
+  ], 'ca_');
+
+  // 16 clubes na Série B
+  const clubsB = mk([
+    ['Bahia', 7.1], ['Vitória', 6.6], ['Fortaleza', 7.4], ['Ceará', 6.7],
+    ['Sport', 6.8], ['Náutico', 6.1], ['Santa Cruz', 6.0], ['Retrô', 5.8],
+    ['Athletico-PR', 7.3], ['Coritiba', 6.4], ['Goiás', 6.5], ['Vila Nova', 6.0],
+    ['América-MG', 6.6], ['Cuiabá', 6.5], ['Juventude', 6.4], ['Bragantino', 7.2]
+  ], 'cb_');
+
+  // 8 clubes na Série C
+  const clubsC = mk([
+    ['Remo', 5.8], ['Paysandu', 6.0], ['CRB', 6.0], ['CSA', 5.5],
+    ['Avaí', 6.1], ['Chapecoense', 5.7], ['Criciúma', 6.2], ['Figueirense', 5.4]
+  ], 'cc_');
+
+  s.clubs = [...clubsA, ...clubsB, ...clubsC];
+
+  // Série A: 12 clubes, 2 fases (Pontos Corridos 1 turno -> Mata-Mata Top 4 ida e volta, Final única)
+  const sA1 = createStage('league', { name: 'Pontos Corridos', turns: 1, advanceCount: 4 });
+  const sA2 = createStage('knockout', { name: 'Mata-Mata Final', twoLegs: true, finalSingleLeg: true, koSeeding: 'seeded', endAtRemaining: 1 });
+  const compA = { id: 'cmp_a', name: 'Série A', level: 1, participants: clubsA.map(c => c.id), stages: [sA1, sA2], championId: null, runnerUpId: null };
+
+  // Série B: 16 clubes, 2 fases (4 Grupos de 4 -> Mata-Mata de 8 ida e volta)
+  const sB1 = createStage('groups', { name: 'Fase de Grupos', groupCount: 4, turns: 1, passPerGroup: 2, bestThirds: 0, seeding: 'rating' });
+  const sB2 = createStage('knockout', { name: 'Mata-Mata (Acesso)', twoLegs: true, finalSingleLeg: false, koSeeding: 'seeded', endAtRemaining: 1 });
+  const compB = { id: 'cmp_b', name: 'Série B', level: 2, participants: clubsB.map(c => c.id), stages: [sB1, sB2], championId: null, runnerUpId: null };
+
+  // Série C: 8 clubes, Pontos Corridos ida e volta
+  const sC1 = createStage('league', { name: 'Pontos Corridos', turns: 2, advanceCount: 4 });
+  const compC = { id: 'cmp_c', name: 'Série C', level: 3, participants: clubsC.map(c => c.id), stages: [sC1], championId: null, runnerUpId: null };
+
+  // Copa Nacional: 16 clubes de diferentes divisões, paralela
+  const copaS1 = createStage('knockout', { name: 'Copa Nacional', twoLegs: true, finalSingleLeg: true, koSeeding: 'random', endAtRemaining: 1 });
+  const compCopa = {
+    id: 'cmp_copa', name: 'Copa Nacional', level: 0,
+    participants: [...clubsA.slice(0, 8), ...clubsB.slice(0, 6), ...clubsC.slice(0, 2)].map(c => c.id),
+    stages: [copaS1], championId: null, runnerUpId: null
+  };
+
+  s.competitions = [compA, compB, compC, compCopa];
+
+  // Ligações explícitas em state.connections
+  s.connections = [
+    // Série A: 9º ao 12º da Fase 1 (Pontos Corridos) caem para Série B
+    { id: uid('conn'), fromCompId: 'cmp_a', toCompId: 'cmp_b', direction: 'relegation', count: 4, sourceMode: 'stage', sourceStageId: sA1.id },
+    // Série B: 4 acessos vindos DIRETAMENTE da Fase 2 (Mata-Mata) -> semifinalistas sobem!
+    { id: uid('conn'), fromCompId: 'cmp_b', toCompId: 'cmp_a', direction: 'promotion', count: 4, sourceMode: 'stage', sourceStageId: sB2.id },
+    // Série B: 4 piores da Fase 1 (Grupos) caem para Série C
+    { id: uid('conn'), fromCompId: 'cmp_b', toCompId: 'cmp_c', direction: 'relegation', count: 4, sourceMode: 'group_bottom', sourceStageId: sB1.id },
+    // Série C: 1º ao 4º sobem para Série B
+    { id: uid('conn'), fromCompId: 'cmp_c', toCompId: 'cmp_b', direction: 'promotion', count: 4, sourceMode: 'stage', sourceStageId: sC1.id }
+  ];
+
+  state = s;
+  state.competitions.forEach(c => initCompetitionSeason(c));
+  ui.compId = compB.id;
+  ui.stageIdx = 0;
+  ui.tab = 'sistema';
+  saveState();
+  toast('Modelo de Exemplo carregado! Séries A, B (acesso via Mata-Mata), C e Copa.');
+  render();
+}
+
+/* ==========================================================================
+   MOTOR DE GERAÇÃO DE JOGOS E CONFRONTOS IDA/VOLTA SEPARADOS
+   ========================================================================== */
+function roundLabel(n) {
+  if (n <= 2) return 'Final';
+  if (n <= 4) return 'Semifinal';
+  if (n <= 8) return 'Quartas de Final';
+  if (n <= 16) return 'Oitavas de Final';
+  if (n <= 32) return '16 avos de Final';
+  return 'Fase Preliminar';
+}
+
+function buildRoundRobin(teamIds, turns = 1, groupName = null) {
+  const list = shuffle(teamIds);
+  if (list.length < 2) return [];
+  if (list.length % 2 !== 0) list.push(null);
+  const n = list.length, half = n / 2;
+  const base = [];
+  for (let r = 0; r < n - 1; r++) {
+    const rm = [];
+    for (let i = 0; i < half; i++) {
+      const t1 = list[i], t2 = list[n - 1 - i];
+      if (t1 && t2) {
+        const swap = (r % 2 === 1 && i === 0);
+        rm.push({ homeId: swap ? t2 : t1, awayId: swap ? t1 : t2 });
+      }
+    }
+    base.push(rm);
+    const last = list.pop();
+    list.splice(1, 0, last);
+  }
+  const matches = [];
+  let rNum = 1;
+  for (let t = 0; t < turns; t++) {
+    const inv = (t % 2 === 1);
+    base.forEach(rm => {
+      rm.forEach(m => {
+        matches.push({
+          id: uid('m'), round: rNum, group: groupName,
+          homeId: inv ? m.awayId : m.homeId,
+          awayId: inv ? m.homeId : m.awayId,
+          hg: null, ag: null, played: false
+        });
+      });
+      rNum++;
+    });
+  }
+  return matches;
+}
+
+function createTie(homeId, awayId, twoLegs) {
+  const isBye = !awayId;
+  return {
+    id: uid('tie'),
+    twoLegs: !!twoLegs,
+    leg1: { home: homeId, away: awayId, homeGoals: null, awayGoals: null, played: isBye },
+    leg2: twoLegs ? { home: awayId, away: homeId, homeGoals: null, awayGoals: null, played: isBye } : null,
+    penHome: null, penAway: null,
+    winnerId: isBye ? homeId : null, loserId: null
+  };
+}
+
+function buildKnockoutRound(teamIds, stage, isFirstRound = false) {
+  const n = teamIds.length;
+  const ordered = isFirstRound && stage.koSeeding === 'random' ? shuffle(teamIds) : teamIds.slice();
+  const isFinal = n <= 2 && (Number(stage.endAtRemaining) || 1) <= 1;
+  const useTwoLegs = isFinal && stage.finalSingleLeg ? false : !!stage.twoLegs;
+
+  let pow = 1;
+  while (pow * 2 <= n) pow *= 2;
+  const playCount = (n > pow) ? (n - pow) * 2 : n;
+  const byeCount = n - playCount;
+
+  const ties = [];
+  const label = (n > pow) ? 'Fase Preliminar' : roundLabel(n);
+
+  if (stage.koSeeding === 'seeded' && n <= pow) {
+    for (let i = 0; i < n / 2; i++) {
+      const better = ordered[i];
+      const worse = ordered[n - 1 - i];
+      ties.push(createTie(useTwoLegs ? worse : better, useTwoLegs ? better : worse, useTwoLegs));
+    }
+  } else {
+    const playing = ordered.slice(byeCount);
+    const byes = ordered.slice(0, byeCount);
+    for (let i = 0; i < playing.length; i += 2) {
+      ties.push(createTie(playing[i], playing[i + 1] || null, useTwoLegs));
+    }
+    byes.forEach(cid => ties.push(createTie(cid, null, false)));
+  }
+
+  return { name: label, twoLegs: useTwoLegs, ties };
+}
+
+function startStage(stage, clubIds) {
+  stage.participants = clubIds.slice();
+  stage.groups = [];
+  stage.matches = [];
+  stage.koRounds = [];
+
+  if (clubIds.length < 2) return false;
+
+  if (stage.type === 'league') {
+    stage.matches = buildRoundRobin(clubIds, Number(stage.turns) || 1, null);
+    return true;
+  }
+
+  if (stage.type === 'groups') {
+    const gCount = Math.max(2, Math.min(Number(stage.groupCount) || 2, Math.floor(clubIds.length / 2)));
+    const letters = 'ABCDEFGHIJKLMNOPQRSTUVWX';
+    const sorted = stage.seeding === 'rating'
+      ? clubIds.slice().sort((a, b) => (getClub(b)?.rating || 0) - (getClub(a)?.rating || 0))
+      : shuffle(clubIds);
+    for (let i = 0; i < gCount; i++) stage.groups.push({ name: 'Grupo ' + letters[i], clubs: [] });
+    sorted.forEach((cid, i) => stage.groups[i % gCount].clubs.push(cid));
+    stage.groups.forEach(g => {
+      stage.matches.push(...buildRoundRobin(g.clubs, Number(stage.turns) || 1, g.name));
+    });
+    return true;
+  }
+
+  stage.koRounds = [buildKnockoutRound(clubIds, stage, true)];
+  return true;
+}
+
+function initCompetitionSeason(comp) {
+  comp.championId = null;
+  comp.runnerUpId = null;
+  comp.stages.forEach(st => {
+    st.participants = [];
+    st.groups = [];
+    st.matches = [];
+    st.koRounds = [];
+  });
+  if (comp.stages.length > 0 && comp.participants.length >= 2) {
+    startStage(comp.stages[0], comp.participants);
+  }
+}
+
+/* ==========================================================================
+   ESTADO DINÂMICO DE FASES, CONFRONTOS E CLASSIFICAÇÕES
+   ========================================================================== */
+function getTieState(tie) {
+  if (!tie || !tie.leg1) return { status: 'pending_leg1', agg1: 0, agg2: 0, winnerId: null, loserId: null };
+  if (!tie.leg1.away) return { status: 'bye', agg1: 0, agg2: 0, winnerId: tie.leg1.home, loserId: null };
+  const l1 = tie.leg1, l2 = tie.leg2;
+  if (!tie.twoLegs) {
+    if (!l1.played) return { status: 'pending_leg1', agg1: 0, agg2: 0, winnerId: null, loserId: null };
+    const a1 = Number(l1.homeGoals) || 0, a2 = Number(l1.awayGoals) || 0;
+    if (a1 > a2) return { status: 'decided', agg1: a1, agg2: a2, winnerId: l1.home, loserId: l1.away };
+    if (a2 > a1) return { status: 'decided', agg1: a1, agg2: a2, winnerId: l1.away, loserId: l1.home };
+    if (tie.penHome !== null && tie.penAway !== null && Number(tie.penHome) !== Number(tie.penAway)) {
+      const w = Number(tie.penHome) > Number(tie.penAway) ? l1.home : l1.away;
+      return { status: 'decided_pen', agg1: a1, agg2: a2, winnerId: w, loserId: w === l1.home ? l1.away : l1.home };
+    }
+    return { status: 'need_pen', agg1: a1, agg2: a2, winnerId: null, loserId: null };
+  }
+  if (!l1.played) return { status: 'pending_leg1', agg1: 0, agg2: 0, winnerId: null, loserId: null };
+  if (!l2 || !l2.played) return { status: 'pending_leg2', agg1: Number(l1.homeGoals)||0, agg2: Number(l1.awayGoals)||0, winnerId: null, loserId: null };
+  const a1 = (Number(l1.homeGoals)||0) + (Number(l2.awayGoals)||0);
+  const a2 = (Number(l1.awayGoals)||0) + (Number(l2.homeGoals)||0);
+  if (a1 > a2) return { status: 'decided', agg1: a1, agg2: a2, winnerId: l1.home, loserId: l1.away };
+  if (a2 > a1) return { status: 'decided', agg1: a1, agg2: a2, winnerId: l1.away, loserId: l1.home };
+  if (tie.penHome !== null && tie.penAway !== null && Number(tie.penHome) !== Number(tie.penAway)) {
+    const w = Number(tie.penHome) > Number(tie.penAway) ? l1.home : l1.away;
+    return { status: 'decided_pen', agg1: a1, agg2: a2, winnerId: w, loserId: w === l1.home ? l1.away : l1.home };
+  }
+  return { status: 'need_pen', agg1: a1, agg2: a2, winnerId: null, loserId: null };
+}
+
+function isTieDecided(tie) {
+  const st = getTieState(tie);
+  return !!st.winnerId;
+}
+
+function recalcTie(tie) {
+  const st = getTieState(tie);
+  tie.winnerId = st.winnerId;
+  tie.loserId = st.loserId;
+  return st;
+}
+
+function getStageResolvedStatus(stage) {
+  if (!stage) return 'pending';
+  if (stage.type === 'knockout') {
+    if (!stage.koRounds || !stage.koRounds.length) return 'pending';
+    const last = stage.koRounds[stage.koRounds.length - 1];
+    if (!last || !last.ties.length) return 'pending';
+    const allDecided = last.ties.every(t => isTieDecided(t));
+    const stopAt = Math.max(1, Number(stage.endAtRemaining) || 1);
+    if (allDecided && last.ties.length <= stopAt) return 'finished';
+    return 'active';
+  }
+  if (!stage.matches || !stage.matches.length) return 'pending';
+  return stage.matches.every(m => m.played) ? 'finished' : 'active';
+}
+
+function computeStageStandings(stage, groupName = null) {
+  const ids = groupName
+    ? (stage.groups.find(g => g.name === groupName)?.clubs || [])
+    : (stage.participants || []);
+  const map = {};
+  ids.forEach(id => map[id] = { id, group: groupName, pts:0, j:0, v:0, e:0, d:0, gp:0, gc:0, sg:0, pct:0 });
+  const pw = Number(stage.ptsWin ?? 3), pd = Number(stage.ptsDraw ?? 1), pl = Number(stage.ptsLoss ?? 0);
+
+  (stage.matches || []).filter(m => m.played && (!groupName || m.group === groupName)).forEach(m => {
+    const h = map[m.homeId], a = map[m.awayId];
+    if (!h || !a) return;
+    const hg = Number(m.hg), ag = Number(m.ag);
+    h.j++; a.j++; h.gp += hg; h.gc += ag; a.gp += ag; a.gc += hg;
+    if (hg > ag) { h.v++; h.pts += pw; a.d++; a.pts += pl; }
+    else if (hg < ag) { a.v++; a.pts += pw; h.d++; h.pts += pl; }
+    else { h.e++; a.e++; h.pts += pd; a.pts += pd; }
+  });
+
+  const rows = Object.values(map).map(r => {
+    r.sg = r.gp - r.gc;
+    r.pct = r.j > 0 ? Math.round((r.pts / (r.j * Math.max(1, pw))) * 100) : 0;
+    return r;
+  });
+
+  rows.sort((a, b) => {
+    if (b.pts !== a.pts) return b.pts - a.pts;
+    if (b.v !== a.v) return b.v - a.v;
+    if (b.sg !== a.sg) return b.sg - a.sg;
+    if (b.gp !== a.gp) return b.gp - a.gp;
+    if (b.pct !== a.pct) return b.pct - a.pct;
+    return (getClub(a.id)?.name || '').localeCompare(getClub(b.id)?.name || '');
+  });
+  return rows;
+}
+
+function getGroupOverallStandings(stage) {
+  const all = [];
+  (stage.groups || []).forEach(g => {
+    const rows = computeStageStandings(stage, g.name);
+    rows.forEach((r, idx) => all.push({ ...r, groupName: g.name, groupPos: idx + 1 }));
+  });
+  all.sort((a, b) => {
+    if (b.pts !== a.pts) return b.pts - a.pts;
+    if (b.v !== a.v) return b.v - a.v;
+    if (b.sg !== a.sg) return b.sg - a.sg;
+    if (b.gp !== a.gp) return b.gp - a.gp;
+    return (getClub(a.id)?.name || '').localeCompare(getClub(b.id)?.name || '');
+  });
+  return all;
+}
+
+function getStageQualifiedIds(stage, hasNextStage) {
+  if (stage.type === 'league') {
+    const rows = computeStageStandings(stage);
+    const count = hasNextStage ? Math.min(rows.length, Number(stage.advanceCount) || rows.length) : rows.length;
+    return rows.slice(0, count).map(r => r.id);
+  }
+  if (stage.type === 'groups') {
+    const pass = Number(stage.passPerGroup) || 2;
+    const direct = [], extras = [];
+    stage.groups.forEach(g => {
+      const st = computeStageStandings(stage, g.name);
+      st.slice(0, pass).forEach(r => direct.push(r));
+      st.slice(pass).forEach(r => extras.push(r));
+    });
+    const extraCount = Number(stage.bestThirds) || 0;
+    if (extraCount > 0) {
+      extras.sort((a, b) => b.pts - a.pts || b.pct - a.pct || b.v - a.v || b.sg - a.sg || b.gp - a.gp);
+      extras.slice(0, extraCount).forEach(r => direct.push(r));
+    }
+    direct.sort((a, b) => b.pts - a.pts || b.v - a.v || b.sg - a.sg || b.gp - a.gp);
+    return direct.map(r => r.id);
+  }
+  const last = stage.koRounds?.[stage.koRounds.length - 1];
+  return last ? last.ties.map(t => getTieState(t).winnerId).filter(Boolean) : [];
+}
+
+/* ==========================================================================
+   BUG #2 CORRIGIDO: RANKING COMPLETO E ROBUSTO DE MATA-MATA
+   ========================================================================== */
+function getKnockoutRanking(stage, comp) {
+  const rounds = stage.koRounds || [];
+  if (!rounds.length) return [];
+
+  // Estatísticas auxiliares de desempate na própria fase
+  const koStats = {};
+  const addStat = (id, gf, ga, win) => {
+    if (!id) return;
+    if (!koStats[id]) koStats[id] = { pts: 0, sg: 0, gp: 0 };
+    koStats[id].gp += Number(gf) || 0;
+    koStats[id].sg += (Number(gf) || 0) - (Number(ga) || 0);
+    if (win) koStats[id].pts += 3;
+    else if (gf === ga) koStats[id].pts += 1;
+  };
+  rounds.forEach(rd => rd.ties.forEach(t => {
+    if (t.leg1.away && t.leg1.played) {
+      addStat(t.leg1.home, t.leg1.homeGoals, t.leg1.awayGoals, t.leg1.homeGoals > t.leg1.awayGoals);
+      addStat(t.leg1.away, t.leg1.awayGoals, t.leg1.homeGoals, t.leg1.awayGoals > t.leg1.homeGoals);
+    }
+    if (t.twoLegs && t.leg2 && t.leg2.played) {
+      addStat(t.leg2.home, t.leg2.homeGoals, t.leg2.awayGoals, t.leg2.homeGoals > t.leg2.awayGoals);
+      addStat(t.leg2.away, t.leg2.awayGoals, t.leg2.homeGoals, t.leg2.awayGoals > t.leg2.homeGoals);
+    }
+  }));
+
+  const ranking = [];
+  const added = new Set();
+  const pushEntry = (clubId, pos, label) => {
+    if (!clubId || added.has(clubId)) return;
+    added.add(clubId);
+    ranking.push({ clubId, pos, label });
+  };
+
+  // Percorre da última rodada (Final) para a primeira (Quartas/Oitavas)
+  for (let rIdx = rounds.length - 1; rIdx >= 0; rIdx--) {
+    const rd = rounds[rIdx];
+    const isFinal = rd.ties.length === 1;
+    if (isFinal) {
+      const st = getTieState(rd.ties[0]);
+      if (st.winnerId) pushEntry(st.winnerId, 1, 'Campeão (Mata-Mata)');
+      if (st.loserId) pushEntry(st.loserId, 2, 'Vice-campeão (Mata-Mata)');
+      continue;
+    }
+
+    // Se for a última rodada criada e ainda não tiver próxima rodada (ex: só definiu vencedores das Quartas = 4 semifinalistas)
+    const winners = [];
+    const losers = [];
+    rd.ties.forEach(t => {
+      const st = getTieState(t);
+      if (st.winnerId) winners.push(st.winnerId);
+      if (st.loserId) losers.push(st.loserId);
+    });
+
+    const sortByStats = ids => ids.sort((a, b) => {
+      const sa = koStats[a] || { pts:0, sg:0, gp:0 };
+      const sb = koStats[b] || { pts:0, sg:0, gp:0 };
+      return sb.pts - sa.pts || sb.sg - sa.sg || sb.gp - sa.gp;
+    });
+
+    if (rIdx === rounds.length - 1) {
+      sortByStats(winners).forEach(id => pushEntry(id, ranking.length + 1, `Classificado (${rd.name})`));
+    }
+    sortByStats(losers).forEach(id => pushEntry(id, ranking.length + 1, `Eliminado (${rd.name})`));
+  }
+
+  // Garante posição sequencial exata
+  ranking.forEach((r, i) => r.pos = i + 1);
+  return ranking;
+}
+
+/* ==========================================================================
+   RESOLUÇÃO CENTRALIZADA DE CONEXÕES (state.connections) E ZONAS (BUG #1 E #2)
+   ========================================================================== */
+function getEffectiveSourceStage(conn, comp) {
+  if (!comp || !comp.stages || !comp.stages.length) return { stage: null, stageIndex: -1, mode: 'auto' };
+
+  // Se o usuário selecionou uma fase específica e ela ainda existe
+  if (conn.sourceStageId && conn.sourceStageId !== 'auto') {
+    const idx = comp.stages.findIndex(s => s.id === conn.sourceStageId);
+    if (idx !== -1) return { stage: comp.stages[idx], stageIndex: idx, mode: conn.sourceMode || 'stage' };
+  }
+
+  // Fallback automático seguro
+  if (conn.direction === 'promotion') {
+    for (let i = comp.stages.length - 1; i >= 0; i--) {
+      if (comp.stages[i].type === 'knockout') return { stage: comp.stages[i], stageIndex: i, mode: 'auto' };
+    }
+    return { stage: comp.stages[comp.stages.length - 1], stageIndex: comp.stages.length - 1, mode: 'auto' };
+  } else {
+    const idx = comp.stages.findIndex(s => s.type === 'league' || s.type === 'groups');
+    if (idx !== -1) return { stage: comp.stages[idx], stageIndex: idx, mode: 'auto' };
+    return { stage: comp.stages[comp.stages.length - 1], stageIndex: comp.stages.length - 1, mode: 'auto' };
+  }
+}
+
+function getZoneMap(comp, stageIndex) {
+  const stage = comp?.stages?.[stageIndex];
+  if (!stage) return { byPos: {}, byGroupPos: {}, overallBottomCount: 0, legend: [], promoConns: [], relegConns: [] };
+
+  const hasNext = stageIndex < comp.stages.length - 1;
+  const n = stage.type === 'groups'
+    ? getGroupOverallStandings(stage).length
+    : (stage.participants || []).length;
+
+  const byPos = {};
+  const byGroupPos = {};
+  const legend = [];
+  let overallBottomCount = 0;
+
+  // Avanço interno para a próxima fase (ex.: Top 4 vão para o Mata-Mata)
+  if (hasNext && stage.type === 'league') {
+    const adv = Math.min(n, Number(stage.advanceCount) || 0);
+    for (let p = 1; p <= adv; p++) byPos[p] = 'zone-advance';
+    if (adv > 0) legend.push({ cls: 'zone-advance', color: '#3b82f6', text: `1º–${adv}º: Avança p/ ${comp.stages[stageIndex + 1].name}` });
+  }
+  if (hasNext && stage.type === 'groups') {
+    const pass = Number(stage.passPerGroup) || 2;
+    for (let p = 1; p <= pass; p++) byGroupPos[p] = 'zone-advance';
+    legend.push({ cls: 'zone-advance', color: '#3b82f6', text: `1º–${pass}º de cada grupo: Avança p/ ${comp.stages[stageIndex + 1].name}` });
+  }
+
+  const conns = (state.connections || []).filter(cn => cn.fromCompId === comp.id);
+  const promoConns = [];
+  const relegConns = [];
+
+  conns.forEach(cn => {
+    const eff = getEffectiveSourceStage(cn, comp);
+    const tgtName = getComp(cn.toCompId)?.name || 'Destino';
+    const count = Math.max(1, Number(cn.count) || 1);
+
+    if (eff.stageIndex !== stageIndex) return;
+
+    if (cn.direction === 'promotion') {
+      promoConns.push(cn);
+      if (stage.type === 'league') {
+        const start = 1, end = Math.min(n, count);
+        for (let p = start; p <= end; p++) byPos[p] = 'zone-promotion';
+        legend.push({ cls: 'zone-promotion', color: '#10b981', text: `${start}º–${end}º: Acesso p/ ${tgtName}` });
+      } else if (stage.type === 'groups' && cn.sourceMode === 'group_top') {
+        for (let p = 1; p <= count; p++) byGroupPos[p] = 'zone-promotion';
+        legend.push({ cls: 'zone-promotion', color: '#10b981', text: `Top ${count} de cada grupo: Acesso p/ ${tgtName}` });
+      } else if (stage.type === 'groups') {
+        const end = Math.min(n, count);
+        for (let p = 1; p <= end; p++) byPos[p] = 'zone-promotion';
+        legend.push({ cls: 'zone-promotion', color: '#10b981', text: `1º–${end}º (Geral): Acesso p/ ${tgtName}` });
+      }
+    } else {
+      relegConns.push(cn);
+      if (stage.type === 'league') {
+        const start = Math.max(1, n - count + 1);
+        for (let p = start; p <= n; p++) byPos[p] = 'zone-relegation';
+        legend.push({ cls: 'zone-relegation', color: '#ef4444', text: `${start}º–${n}º: Rebaixado p/ ${tgtName}` });
+      } else if (stage.type === 'groups') {
+        overallBottomCount = Math.max(overallBottomCount, count);
+        const start = Math.max(1, n - count + 1);
+        for (let p = start; p <= n; p++) byPos[p] = 'zone-relegation';
+        const gSize = stage.groups?.[0]?.clubs?.length || 4;
+        if (cn.sourceMode === 'group_bottom' && stage.groups.length > 0 && count === stage.groups.length) {
+          byGroupPos[gSize] = 'zone-relegation';
+          legend.push({ cls: 'zone-relegation', color: '#ef4444', text: `Último de cada grupo (${count}): Rebaixado p/ ${tgtName}` });
+        } else {
+          legend.push({ cls: 'zone-relegation', color: '#ef4444', text: `${start}º–${n}º (Geral dos Grupos): Rebaixado p/ ${tgtName}` });
+        }
+      }
+    }
+  });
+
+  return { byPos, byGroupPos, overallBottomCount, legend, promoConns, relegConns };
+}
+
+function resolveConnectionClubs(conn, comp) {
+  const eff = getEffectiveSourceStage(conn, comp);
+  const stage = eff.stage;
+  const count = Math.max(1, Number(conn.count) || 1);
+  if (!stage) return { clubs: [], pending: true, stageName: '—', reason: 'Sem fase válida' };
+
+  const status = getStageResolvedStatus(stage);
+  const isFinished = status === 'finished';
+
+  if (stage.type === 'knockout') {
+    const ranking = getKnockoutRanking(stage, comp);
+    const picked = conn.direction === 'promotion'
+      ? ranking.slice(0, count)
+      : ranking.slice(-count);
+    const ready = picked.length >= count || (isFinished && picked.length > 0);
+    return {
+      clubs: picked.map(r => ({ clubId: r.clubId, positionLabel: r.label, stageName: stage.name })),
+      pending: !ready,
+      stageName: stage.name,
+      definedCount: picked.length,
+      neededCount: count
+    };
+  }
+
+  if (stage.type === 'groups') {
+    const overall = getGroupOverallStandings(stage);
+    let picked = [];
+    if (conn.sourceMode === 'group_bottom') {
+      if (count === stage.groups.length) {
+        stage.groups.forEach(g => {
+          const rows = computeStageStandings(stage, g.name);
+          if (rows.length) {
+            const last = rows[rows.length - 1];
+            picked.push({ clubId: last.id, positionLabel: `Último (${g.name})`, stageName: stage.name });
+          }
+        });
+      } else {
+        picked = overall.slice(-count).map((r, i) => ({
+          clubId: r.id, positionLabel: `${overall.length - count + i + 1}º Geral (${stage.name})`, stageName: stage.name
+        }));
+      }
+    } else if (conn.sourceMode === 'group_top') {
+      stage.groups.forEach(g => {
+        const rows = computeStageStandings(stage, g.name);
+        rows.slice(0, count).forEach((r, idx) => picked.push({ clubId: r.id, positionLabel: `${idx + 1}º (${g.name})`, stageName: stage.name }));
+      });
+    } else {
+      picked = (conn.direction === 'promotion' ? overall.slice(0, count) : overall.slice(-count))
+        .map((r, i) => ({
+          clubId: r.id,
+          positionLabel: conn.direction === 'promotion' ? `${i + 1}º Geral (${stage.name})` : `${overall.length - count + i + 1}º Geral (${stage.name})`,
+          stageName: stage.name
+        }));
+    }
+    return { clubs: picked, pending: !isFinished, stageName: stage.name, definedCount: picked.length, neededCount: count };
+  }
+
+  // league
+  const rows = computeStageStandings(stage);
+  const picked = (conn.direction === 'promotion' ? rows.slice(0, count) : rows.slice(-count))
+    .map((r, i) => ({
+      clubId: r.id,
+      positionLabel: conn.direction === 'promotion' ? `${i + 1}º (${stage.name})` : `${rows.length - count + i + 1}º (${stage.name})`,
+      stageName: stage.name
+    }));
+  return { clubs: picked, pending: !isFinished, stageName: stage.name, definedCount: picked.length, neededCount: count };
+}
+
+function computeSeasonMovements() {
+  const promotions = [];
+  const relegations = [];
+  const pendingWarnings = [];
+
+  (state.connections || []).forEach(cn => {
+    const fromComp = getComp(cn.fromCompId);
+    const toComp = getComp(cn.toCompId);
+    if (!fromComp || !toComp) return;
+    const res = resolveConnectionClubs(cn, fromComp);
+    if (res.pending) {
+      pendingWarnings.push(`${fromComp.name} (${res.stageName}): ${res.definedCount || 0}/${cn.count} definidos para ${cn.direction === 'promotion' ? 'Acesso' : 'Rebaixamento'} → ${toComp.name}`);
+    }
+    res.clubs.forEach(item => {
+      const move = {
+        enabled: true,
+        clubId: item.clubId,
+        fromCompId: fromComp.id,
+        toCompId: toComp.id,
+        direction: cn.direction,
+        sourceStageName: item.stageName,
+        positionLabel: item.positionLabel
+      };
+      if (cn.direction === 'promotion') promotions.push(move);
+      else relegations.push(move);
+    });
+  });
+
+  return { promotions, relegations, all: [...promotions, ...relegations], pendingWarnings };
+}
+
+/* ==========================================================================
+   SIMULAÇÃO REALISTA (POISSON + MANDO LEVE + ZEBRAS)
+   ========================================================================== */
+function sampleGoals(lambda) {
+  const L = Math.exp(-Math.max(0.15, Math.min(lambda, 4.6)));
+  let k = 0, p = 1;
+  do { k++; p *= Math.random(); } while (p > L && k < 8);
+  return k - 1;
+}
+
+function simScore(homeId, awayId) {
+  const hn = getClub(homeId)?.rating ?? 5.0;
+  const an = getClub(awayId)?.rating ?? 5.0;
+  const noise = (Math.random() - 0.5) * 2.2;
+  const diff = (hn + 0.55 - an) + noise;
+  return {
+    hg: sampleGoals(Math.max(0.22, 1.25 + diff * 0.24)),
+    ag: sampleGoals(Math.max(0.18, 1.18 - diff * 0.22))
+  };
+}
+
+function simPenalties() {
+  let ph = 0, pa = 0;
+  for (let i = 0; i < 5; i++) { if (Math.random() < 0.76) ph++; if (Math.random() < 0.76) pa++; }
+  while (ph === pa) { if (Math.random() < 0.75) ph++; if (Math.random() < 0.75) pa++; }
+  return { ph, pa };
+}
+
+function simLeg(tie, legNum) {
+  if (!tie.leg1.away) return;
+  if (legNum === 1) {
+    const r = simScore(tie.leg1.home, tie.leg1.away);
+    tie.leg1.homeGoals = r.hg; tie.leg1.awayGoals = r.ag; tie.leg1.played = true;
+    tie.penHome = null; tie.penAway = null;
+  } else if (legNum === 2 && tie.leg2) {
+    const r = simScore(tie.leg2.home, tie.leg2.away);
+    tie.leg2.homeGoals = r.hg; tie.leg2.awayGoals = r.ag; tie.leg2.played = true;
+    tie.penHome = null; tie.penAway = null;
+  }
+  recalcTie(tie);
+}
+
+function simPenForTie(tie) {
+  if (getTieState(tie).status !== 'need_pen') return false;
+  const p = simPenalties();
+  tie.penHome = p.ph; tie.penAway = p.pa;
+  recalcTie(tie);
+  return true;
+}
+
+function tieSummaryText(tie) {
+  const h = getClub(tie.leg1.home)?.name || '—';
+  const a = getClub(tie.leg1.away)?.name || 'BYE';
+  const st = getTieState(tie);
+  if (st.status === 'bye') return `W.O. — ${h} avança`;
+  if (st.status === 'pending_leg1') return tie.twoLegs ? 'Aguardando Ida' : 'Aguardando Jogo';
+  if (st.status === 'pending_leg2') return `Parcial (após Ida): ${h} ${tie.leg1.homeGoals} – ${tie.leg1.awayGoals} ${a}`;
+  const wName = getClub(st.winnerId)?.name || '—';
+  if (st.status === 'need_pen') return `Empate no agregado: ${st.agg1} – ${st.agg2} — Decidir nos Pênaltis`;
+  if (st.status === 'decided_pen') return `Agregado: ${st.agg1} – ${st.agg2} (Pên.: ${tie.penHome} – ${tie.penAway}) — Classificado: ${wName}`;
+  return `${tie.twoLegs ? 'Agregado Final' : 'Placar Final'}: ${st.agg1} – ${st.agg2} — Classificado: ${wName}`;
+}
+
+function updateStageAndCompStatus(comp, sIdx, autoAdvance = false) {
+  const stage = comp.stages[sIdx];
+  const hasNext = sIdx < comp.stages.length - 1;
+
+  if (stage.type === 'knockout') {
+    const last = stage.koRounds[stage.koRounds.length - 1];
+    if (last) {
+      last.ties.forEach(t => recalcTie(t));
+      const allDone = last.ties.every(t => isTieDecided(t));
+      const stopAt = Math.max(1, Number(stage.endAtRemaining) || 1);
+      if (allDone && last.ties.length > stopAt) {
+        stage.koRounds.push(buildKnockoutRound(last.ties.map(t => getTieState(t).winnerId), stage, false));
+      }
+    }
+  }
+
+  const stStatus = getStageResolvedStatus(stage);
+  if (stStatus === 'finished') {
+    if (hasNext && autoAdvance && getStageResolvedStatus(comp.stages[sIdx + 1]) === 'pending') {
+      startStage(comp.stages[sIdx + 1], getStageQualifiedIds(stage, true));
+    }
+    if (!hasNext) {
+      if (stage.type === 'knockout') {
+        const rk = getKnockoutRanking(stage, comp);
+        comp.championId = rk[0]?.clubId || null;
+        comp.runnerUpId = rk[1]?.clubId || null;
+      } else if (stage.type === 'league') {
+        const rows = computeStageStandings(stage);
+        comp.championId = rows[0]?.id || null;
+        comp.runnerUpId = rows[1]?.id || null;
+      }
+    }
+  } else if (!hasNext) {
+    comp.championId = null;
+    comp.runnerUpId = null;
+  }
+}
+
+function advanceToNextStage(compId, sIdx) {
+  const comp = getComp(compId), stage = comp?.stages[sIdx], next = comp?.stages[sIdx + 1];
+  if (!stage || !next || getStageResolvedStatus(stage) !== 'finished') return;
+  const qual = getStageQualifiedIds(stage, true);
+  if (qual.length < 2) return toast('É necessário pelo menos 2 clubes classificados.', 'warn');
+  startStage(next, qual);
+  ui.stageIdx = sIdx + 1;
+  ui.round = 1;
+  saveState();
+  toast(`Avançando ${qual.length} clubes para "${next.name}"!`);
+  render();
+}
+
+function simWholeStage(compId, sIdx, autoAdvance = false) {
+  const comp = getComp(compId), stage = comp?.stages[sIdx];
+  if (!stage) return;
+  if (getStageResolvedStatus(stage) === 'pending') {
+    const prev = sIdx > 0 ? comp.stages[sIdx - 1] : null;
+    const ids = prev ? getStageQualifiedIds(prev, true) : comp.participants;
+    if (!startStage(stage, ids)) return;
+  }
+  if (stage.type === 'knockout') {
+    let g = 0;
+    while (getStageResolvedStatus(stage) !== 'finished' && g < 16) {
+      const last = stage.koRounds[stage.koRounds.length - 1];
+      last.ties.forEach(t => { if (t.leg1.away && !t.leg1.played) simLeg(t, 1); });
+      if (last.twoLegs) last.ties.forEach(t => { if (t.leg2 && t.leg1.away && !t.leg2.played) simLeg(t, 2); });
+      last.ties.forEach(t => simPenForTie(t));
+      updateStageAndCompStatus(comp, sIdx, autoAdvance);
+      g++;
+    }
+  } else {
+    stage.matches.filter(m => !m.played).forEach(m => {
+      const r = simScore(m.homeId, m.awayId);
+      m.hg = r.hg; m.ag = r.ag; m.played = true;
+    });
+    updateStageAndCompStatus(comp, sIdx, autoAdvance);
+  }
+}
+
+function simWholeCompetition(compId) {
+  const comp = getComp(compId);
+  if (!comp || !comp.stages.length) return;
+  if (getStageResolvedStatus(comp.stages[0]) === 'pending') initCompetitionSeason(comp);
+  for (let i = 0; i < comp.stages.length; i++) {
+    if (getStageResolvedStatus(comp.stages[i]) !== 'finished') {
+      simWholeStage(compId, i, true);
+    } else if (i < comp.stages.length - 1 && getStageResolvedStatus(comp.stages[i + 1]) === 'pending') {
+      startStage(comp.stages[i + 1], getStageQualifiedIds(comp.stages[i], true));
+    }
+  }
+  ui.stageIdx = comp.stages.length - 1;
+  saveState();
+  toast(`"${comp.name}" simulada por completo!`);
+  render();
+}
+
+function simFullSeason() {
+  state.competitions.forEach(c => {
+    const lastStatus = c.stages.length ? getStageResolvedStatus(c.stages[c.stages.length - 1]) : 'pending';
+    if (lastStatus !== 'finished' && c.participants.length >= 2) simWholeCompetition(c.id);
+  });
+  saveState();
+  toast(`Temporada ${state.seasonYear} simulada! Clique em "Encerrar Temporada" para revisar acessos e quedas.`);
+  render();
+}
+
+/* ==========================================================================
+   NAVEGAÇÃO E RENDERIZAÇÃO
+   ========================================================================== */
+function goTab(id) {
+  ui.tab = id;
+  render();
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+function renderNav() {
+  document.getElementById('seasonLabel').textContent = 'TEMPORADA ' + state.seasonYear;
+  const html = TABS.map(t => `
+    <button class="nav-item ${ui.tab === t.id ? 'active' : ''}" onclick="goTab('${t.id}')">
+      <span class="ico">${t.icon}</span><span>${t.label}</span>
+    </button>
+  `).join('');
+  document.getElementById('desktopNav').innerHTML = html;
+  document.getElementById('bottomNav').innerHTML = html;
+}
+
+function render() {
+  renderNav();
+  const app = document.getElementById('app');
+
+  if (state.competitions.length === 0 && state.clubs.length === 0 && !ui.startedScratch && ui.tab === 'sistema') {
+    app.innerHTML = `
+      <div class="welcome-box">
+        <div style="font-size:40px;">⚽</div>
+        <h2>Simulador de Futebol</h2>
+        <p>Monte competições com <strong>múltiplas fases</strong>, acompanhe <strong>rebaixamentos em vermelho</strong>, defina <strong>acessos vindos direto do mata-mata</strong> e jogue <strong>Ida e Volta separados</strong>.</p>
+        <div class="welcome-actions">
+          <button class="btn btn-primary" onclick="loadExampleSystem()">✨ Carregar Modelo de Exemplo<br><small style="font-weight:400;opacity:0.9;">Séries A, B (acesso no mata-mata), C e Copa</small></button>
+          <button class="btn" onclick="ui.startedScratch=true;render();openCompModal();">➕ Criar do Zero<br><small style="font-weight:400;color:var(--muted);">Liberdade total desde a 1ª liga</small></button>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  if (ui.tab === 'sistema') app.innerHTML = viewSistema();
+  else if (ui.tab === 'competicoes') app.innerHTML = viewCompeticoes();
+  else if (ui.tab === 'clubes') app.innerHTML = viewClubes();
+  else if (ui.tab === 'historico') app.innerHTML = viewHistorico();
+  else if (ui.tab === 'backup') app.innerHTML = viewBackup();
+}
+
+/* ==========================================================================
+   ABA 1: SISTEMA (PIRÂMIDE + ÚLTIMAS MUDANÇAS)
+   ========================================================================== */
+function viewSistema() {
+  const levels = [...new Set(state.competitions.filter(c => c.level > 0).map(c => c.level))].sort((a, b) => a - b);
+  const cups = state.competitions.filter(c => c.level === 0);
+  const lastMoves = state.lastMovements || [];
+
+  return `
+    <div class="header-row">
+      <div>
+        <h2 class="page-title">🔺 Sistema — Temporada ${state.seasonYear}</h2>
+        <p class="page-sub">Pirâmide hierárquica com acessos e rebaixamentos sincronizados</p>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-primary" onclick="openCompModal()">+ Nova Competição</button>
+        <button class="btn btn-amber" onclick="simFullSeason()">⚡ Simular Temporada Inteira</button>
+        <button class="btn btn-gold" onclick="openEndSeasonModal()">🏁 Encerrar Temporada ${state.seasonYear}</button>
+      </div>
+    </div>
+
+    ${lastMoves.length ? `
+      <div class="changes-banner">
+        <div class="card-title" style="margin-bottom:8px;">
+          <span style="color:var(--green-hi);">🔄 Últimas Mudanças entre Divisões</span>
+          <button class="btn btn-xs" onclick="goTab('historico')">Ver Histórico →</button>
+        </div>
+        ${lastMoves.map(m => renderMoveRow(m)).join('')}
+      </div>
+    ` : ''}
+
+    ${levels.length ? levels.map((lvl, idx) => {
+      const comps = state.competitions.filter(c => c.level === lvl);
+      return `
+        <div class="level-block">
+          <div class="level-header"><span>Nível ${lvl} ${lvl===1?'(Topo)':''}</span><span>${comps.length} liga(s)</span></div>
+          <div class="level-grid">${comps.map(c => renderPyramidCard(c)).join('')}</div>
+        </div>
+        ${idx < levels.length - 1 ? `<div class="pyramid-arrow">▲ Acesso &nbsp;&nbsp;|&nbsp;&nbsp; Rebaixamento ▼</div>` : ''}
+      `;
+    }).join('') : '<div class="empty">Nenhuma liga na pirâmide.</div>'}
+
+    ${cups.length ? `
+      <div class="level-block" style="margin-top:14px;">
+        <div class="level-header" style="color:var(--gold);"><span>🏆 Copas e Torneios Independentes</span><span>${cups.length} torneio(s)</span></div>
+        <div class="level-grid">${cups.map(c => renderPyramidCard(c)).join('')}</div>
+      </div>
+    ` : ''}
+  `;
+}
+
+function renderPyramidCard(c) {
+  const lastStatus = c.stages.length ? getStageResolvedStatus(c.stages[c.stages.length - 1]) : 'pending';
+  const statusBadge = lastStatus === 'finished'
+    ? `<span class="badge b-gold">Finalizado${c.championId ? ': ' + esc(getClub(c.championId)?.name) : ''}</span>`
+    : `<span class="badge b-green">${lastStatus === 'active' ? 'Em andamento' : 'Sem jogos'}</span>`;
+
+  const conns = (state.connections || []).filter(cn => cn.fromCompId === c.id);
+  const pills = conns.map(cn => {
+    const tgt = getComp(cn.toCompId)?.name || '?';
+    const eff = getEffectiveSourceStage(cn, c);
+    const originTxt = eff.stage ? eff.stage.name : 'auto';
+    if (cn.direction === 'promotion') {
+      return `<div class="link-pill link-up">▲ ${cn.count} sobem → ${esc(tgt)} <small>(${esc(originTxt)})</small></div>`;
+    }
+    return `<div class="link-pill link-down">▼ ${cn.count} caem → ${esc(tgt)} <small>(${esc(originTxt)})</small></div>`;
+  }).join('');
+
+  return `
+    <div class="league-card ${c.level === 0 ? 'cup-card' : ''}">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;">
+        <div>
+          <strong style="font-size:15px;">${esc(c.name)}</strong>
+          <div style="font-size:11.5px;color:var(--muted);">${c.participants.length} clubes • ${esc(compPipelineSummary(c))}</div>
+        </div>
+        ${c.level > 0 ? `
+          <div style="display:flex;gap:3px;">
+            <button class="btn btn-xs" onclick="changeLevel('${c.id}',-1)">▲</button>
+            <button class="btn btn-xs" onclick="changeLevel('${c.id}',1)">▼</button>
+          </div>
+        ` : ''}
+      </div>
+      <div>${statusBadge}</div>
+      ${pills}
+      <div class="btn-group" style="margin-top:auto;padding-top:4px;">
+        <button class="btn btn-sm btn-primary" onclick="openCompView('${c.id}')">▶ Abrir</button>
+        <button class="btn btn-sm btn-blue" onclick="openLinksModal('${c.id}')">🔗 Acessos / Quedas</button>
+        <button class="btn btn-sm" onclick="openCompModal('${c.id}')">Editar</button>
+        <button class="btn btn-sm btn-danger" onclick="deleteComp('${c.id}')">✕</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderMoveRow(m) {
+  const isRel = m.direction === 'relegation';
+  return `
+    <div class="move-item ${isRel ? 'mv-relegation' : 'mv-promotion'}">
+      <div><strong>${esc(m.clubName)}</strong>: ${esc(m.fromCompName)} ➔ <strong>${esc(m.toCompName)}</strong></div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <span style="font-size:11.5px;color:var(--muted);">${esc(m.positionLabel || m.sourceStageName || '')}</span>
+        <span class="badge ${isRel ? 'b-red' : 'b-green'}">${isRel ? '▼ REBAIXAMENTO' : '▲ ACESSO'}</span>
+      </div>
+    </div>
+  `;
+}
+
+function changeLevel(compId, delta) {
+  const c = getComp(compId);
+  if (!c) return;
+  c.level = Math.max(1, c.level + delta);
+  saveState(); render();
+}
+
+function openCompView(compId) {
+  ui.compId = compId;
+  ui.stageIdx = 0;
+  ui.compView = 'play';
+  ui.round = 1;
+  ui.tab = 'competicoes';
+  render();
+}
+
+function deleteComp(compId) {
+  state.competitions = state.competitions.filter(c => c.id !== compId);
+  state.connections = state.connections.filter(cn => cn.fromCompId !== compId && cn.toCompId !== compId);
+  saveState(); toast('Competição excluída.'); render();
+}
+
+/* ==========================================================================
+   MODAL: ACESSOS / QUEDAS (COM PRÉVIA EM TEMPO REAL POR LIGAÇÃO)
+   ========================================================================== */
+function openLinksModal(compId) {
+  const c = getComp(compId);
+  if (!c) return;
+  const others = state.competitions.filter(x => x.id !== compId);
+  const tgtOpts = others.map(o => `<option value="${o.id}">${esc(o.name)} (${o.level>0?'Nível '+o.level:'Copa'})</option>`).join('');
+  const stageOpts = `<option value="auto">Automático (Acesso: Mata-Mata se existir; Queda: Tabela/Grupos)</option>` +
+    c.stages.map((s, i) => `<option value="${s.id}">Fase ${i+1}: ${esc(s.name)} (${stageTypeLabel(s.type)})</option>`).join('');
+
+  const conns = state.connections.filter(cn => cn.fromCompId === compId);
+  const listHtml = conns.map(cn => {
+    const res = resolveConnectionClubs(cn, c);
+    const names = res.clubs.map(x => getClub(x.clubId)?.name).filter(Boolean).join(', ');
+    const preview = res.clubs.length
+      ? `Com os resultados atuais: ${cn.direction==='promotion'?'▲':'▼'} <strong>${esc(names)}</strong>`
+      : `Aguardando definição na fase <strong>${esc(res.stageName)}</strong>`;
+    return `
+      <div class="move-item ${cn.direction==='relegation'?'mv-relegation':'mv-promotion'}" style="flex-direction:column;align-items:stretch;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+          <div><strong>${cn.direction==='promotion'?'▲ Acesso':'▼ Rebaixamento'} (${cn.count})</strong> → ${esc(getComp(cn.toCompId)?.name || '?')} <small style="color:var(--muted);">[${esc(res.stageName)}]</small></div>
+          <button class="btn btn-xs btn-danger" onclick="removeConn('${compId}','${cn.id}')">Remover</button>
+        </div>
+        <div style="font-size:12px;color:${res.pending?'#fcd34d':'#a7f3d0'};">${preview} ${res.pending?`<span class="badge b-amber">${res.definedCount||0}/${cn.count} definidos</span>`:''}</div>
+      </div>
+    `;
+  }).join('') || '<div class="empty" style="padding:12px;">Nenhuma ligação configurada.</div>';
+
+  openModal(`Acessos / Quedas — ${c.name}`, `
+    <div class="alert alert-info">As ligações abaixo controlam as <strong>zonas em vermelho/verde nas tabelas</strong>, os badges <strong>▲ ACESSO no mata-mata</strong> e as trocas no encerramento da temporada.</div>
+    <div style="margin-bottom:12px;">${listHtml}</div>
+    <div style="border:1px solid var(--border-hi);padding:12px;border-radius:8px;">
+      <strong style="display:block;margin-bottom:8px;">+ Adicionar Ligação</strong>
+      <div class="form-grid">
+        <div><label>Destino</label><select id="lnTgt">${tgtOpts}</select></div>
+        <div><label>Tipo</label><select id="lnDir"><option value="promotion">▲ Acesso (Promoção)</option><option value="relegation">▼ Rebaixamento</option></select></div>
+        <div><label>Qtd. de vagas</label><input id="lnCount" type="number" min="1" value="4" inputmode="numeric"></div>
+        <div><label>Modo (Grupos)</label><select id="lnMode"><option value="stage">Padrão da fase</option><option value="group_bottom">Últimos dos grupos / Geral</option><option value="group_top">Primeiros de cada grupo</option></select></div>
+      </div>
+      <div><label>Fase de Origem</label><select id="lnStage">${stageOpts}</select></div>
+      <button class="btn btn-primary btn-sm" style="margin-top:8px;" onclick="addConn('${compId}')">+ Adicionar Ligação</button>
+    </div>
+  `, `<button class="btn" onclick="closeModal()">Concluir</button>`);
+}
+
+function addConn(compId) {
+  const tgt = document.getElementById('lnTgt').value;
+  if (!tgt) return toast('Crie outra competição antes de ligar.', 'warn');
+  const stageVal = document.getElementById('lnStage').value;
+  state.connections.push({
+    id: uid('conn'),
+    fromCompId: compId,
+    toCompId: tgt,
+    direction: document.getElementById('lnDir').value,
+    count: Math.max(1, Number(document.getElementById('lnCount').value) || 1),
+    sourceMode: stageVal === 'auto' ? 'auto' : document.getElementById('lnMode').value,
+    sourceStageId: stageVal === 'auto' ? '' : stageVal
+  });
+  saveState(); openLinksModal(compId); render();
+}
+
+function removeConn(compId, connId) {
+  state.connections = state.connections.filter(cn => cn.id !== connId);
+  saveState(); openLinksModal(compId); render();
+}
+
+/* ==========================================================================
+   MODAL: CRIADOR/EDITOR DE COMPETIÇÕES E MÚLTIPLAS FASES
+   ========================================================================== */
+let draftStages = [];
+let editingCompId = null;
+
+function openCompModal(compId = null) {
+  editingCompId = compId;
+  const c = compId ? getComp(compId) : null;
+  draftStages = c ? JSON.parse(JSON.stringify(c.stages)) : [createStage('league', { name: 'Pontos Corridos', turns: 1, advanceCount: 4 })];
+
+  openModal(c ? `Editar Competição: ${c.name}` : 'Nova Competição', `
+    <div class="form-grid">
+      <div><label>Nome da Competição</label><input id="mcName" type="text" value="${esc(c?.name || '')}" placeholder="Ex: Série A, Copa Nacional"></div>
+      <div>
+        <label>Nível na Pirâmide</label>
+        <select id="mcLevel">
+          <option value="1" ${c?.level===1?'selected':''}>Nível 1 (Topo)</option>
+          <option value="2" ${c?.level===2?'selected':''}>Nível 2</option>
+          <option value="3" ${c?.level===3?'selected':''}>Nível 3</option>
+          <option value="4" ${c?.level===4?'selected':''}>Nível 4</option>
+          <option value="0" ${c?.level===0?'selected':''}>Copa / Independente</option>
+        </select>
+      </div>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin:10px 0 8px;">
+      <strong>Fases (${draftStages.length})</strong>
+      <div class="btn-group">
+        <button type="button" class="btn btn-xs btn-primary" onclick="addDraftStage('league')">+ Pontos Corridos</button>
+        <button type="button" class="btn btn-xs btn-blue" onclick="addDraftStage('groups')">+ Grupos</button>
+        <button type="button" class="btn btn-xs btn-gold" onclick="addDraftStage('knockout')">+ Mata-Mata</button>
+      </div>
+    </div>
+    <div id="draftStagesWrap"></div>
+    <div id="howItWorksBox" class="summary-box"></div>
+    ${!compId ? `<div style="margin-top:12px;"><label>Clubes Participantes (opcional)</label><textarea id="mcClubs" placeholder="Um por linha ou separados por vírgula..." oninput="renderHowItWorks()"></textarea></div>` : ''}
+  `, `<button class="btn" onclick="closeModal()">Cancelar</button><button class="btn btn-primary" onclick="saveCompModal()">Salvar Competição</button>`);
+  renderDraftStages();
+}
+
+function addDraftStage(type) { draftStages.push(createStage(type, { name: `Fase ${draftStages.length + 1} (${stageTypeLabel(type)})` })); renderDraftStages(); }
+function moveDraftStage(idx, d) { const n = idx + d; if (n < 0 || n >= draftStages.length) return; [draftStages[idx], draftStages[n]] = [draftStages[n], draftStages[idx]]; renderDraftStages(); }
+function removeDraftStage(idx) { if (draftStages.length <= 1) return toast('Mínimo 1 fase.', 'warn'); draftStages.splice(idx, 1); renderDraftStages(); }
+
+function renderDraftStages() {
+  document.getElementById('draftStagesWrap').innerHTML = draftStages.map((s, i) => `
+    <div class="stage-editor-card t-${s.type}">
+      <div class="stage-editor-head">
+        <span style="font-weight:800;">Fase ${i + 1}: ${stageTypeLabel(s.type)}</span>
+        <div class="btn-group">
+          <button type="button" class="btn btn-xs" onclick="moveDraftStage(${i},-1)">▲</button>
+          <button type="button" class="btn btn-xs" onclick="moveDraftStage(${i},1)">▼</button>
+          <button type="button" class="btn btn-xs btn-danger" onclick="removeDraftStage(${i})">✕</button>
+        </div>
+      </div>
+      <div class="form-grid">
+        <div><label>Nome</label><input type="text" value="${esc(s.name)}" oninput="draftStages[${i}].name=this.value;renderHowItWorks();"></div>
+        ${s.type !== 'knockout' ? `<div><label>Turnos</label><select onchange="draftStages[${i}].turns=Number(this.value);renderHowItWorks();">${[1,2,3,4].map(t=>`<option value="${t}" ${s.turns===t?'selected':''}>${t} turno${t>1?'s':''}</option>`).join('')}</select></div>` : ''}
+        ${s.type === 'league' ? `<div><label>Avançam p/ próxima</label><input type="number" min="2" value="${s.advanceCount||4}" oninput="draftStages[${i}].advanceCount=Number(this.value);renderHowItWorks();"></div>` : ''}
+        ${s.type === 'groups' ? `
+          <div><label>Grupos</label><input type="number" min="2" max="12" value="${s.groupCount||4}" oninput="draftStages[${i}].groupCount=Number(this.value);renderHowItWorks();"></div>
+          <div><label>Passam p/ grupo</label><input type="number" min="1" max="6" value="${s.passPerGroup||2}" oninput="draftStages[${i}].passPerGroup=Number(this.value);renderHowItWorks();"></div>
+          <div><label>Melhores 3ºs</label><input type="number" min="0" max="8" value="${s.bestThirds||0}" oninput="draftStages[${i}].bestThirds=Number(this.value);renderHowItWorks();"></div>
+        ` : ''}
+        ${s.type === 'knockout' ? `
+          <div><label>Formato</label><select onchange="draftStages[${i}].twoLegs=this.value==='true';renderHowItWorks();"><option value="true" ${s.twoLegs?'selected':''}>Ida e Volta</option><option value="false" ${!s.twoLegs?'selected':''}>Jogo Único</option></select></div>
+          <div><label>Final única?</label><select onchange="draftStages[${i}].finalSingleLeg=this.value==='true';renderHowItWorks();"><option value="false" ${!s.finalSingleLeg?'selected':''}>Não</option><option value="true" ${s.finalSingleLeg?'selected':''}>Sim</option></select></div>
+        ` : ''}
+      </div>
+    </div>
+  `).join('');
+  renderHowItWorks();
+}
+
+function renderHowItWorks() {
+  const c = editingCompId ? getComp(editingCompId) : null;
+  let n = c ? c.participants.length : (parseClubListText(document.getElementById('mcClubs')?.value || '').length || 12);
+  const txt = draftStages.map((s, i) => {
+    const isLast = i === draftStages.length - 1;
+    const out = s.type === 'league' ? (isLast ? 1 : Math.min(n, s.advanceCount || 4)) : s.type === 'groups' ? ((Number(s.groupCount)||2) * (Number(s.passPerGroup)||2) + (Number(s.bestThirds)||0)) : 1;
+    const line = `<strong>${i+1}. ${esc(s.name)}</strong> (${stageTypeLabel(s.type)}): ${n} clubes → ${isLast && out===1 ? 'Campeão' : out + ' avançam'}.`;
+    n = out;
+    return line;
+  }).join('<br>');
+  document.getElementById('howItWorksBox').innerHTML = `<strong>Como vai funcionar:</strong><br>${txt}`;
+}
+
+function saveCompModal() {
+  const name = document.getElementById('mcName').value.trim();
+  if (!name) return toast('Digite um nome.', 'err');
+  const level = Number(document.getElementById('mcLevel').value);
+  if (editingCompId) {
+    const c = getComp(editingCompId);
+    c.name = name; c.level = level; c.stages = draftStages;
+    initCompetitionSeason(c);
+  } else {
+    const clubIds = addClubsFromNames(parseClubListText(document.getElementById('mcClubs')?.value || ''));
+    const nc = { id: uid('cmp'), name, level, participants: clubIds, stages: draftStages, championId: null, runnerUpId: null };
+    initCompetitionSeason(nc);
+    state.competitions.push(nc);
+    ui.compId = nc.id;
+  }
+  saveState(); closeModal(); toast('Competição salva!'); render();
+}
+
+/* ==========================================================================
+   ABA 2: COMPETIÇÕES (TABELAS COM VERMELHO + BADGE ▲ ACESSO NO MATA-MATA)
+   ========================================================================== */
+function viewCompeticoes() {
+  if (!state.competitions.length) {
+    return `<div class="header-row"><h2 class="page-title">🏆 Competições</h2><button class="btn btn-primary" onclick="openCompModal()">+ Nova Competição</button></div><div class="empty">Nenhuma competição criada.</div>`;
+  }
+  if (!state.competitions.some(c => c.id === ui.compId)) ui.compId = state.competitions[0].id;
+  const comp = getComp(ui.compId);
+  if (ui.stageIdx >= comp.stages.length) ui.stageIdx = 0;
+  const stage = comp.stages[ui.stageIdx];
+
+  return `
+    <div class="pill-bar">
+      ${state.competitions.map(c => `<button class="pill ${c.id===comp.id?'active':''}" onclick="ui.compId='${c.id}';ui.stageIdx=0;ui.round=1;render();">${c.level>0?`N${c.level} • `:'🏆 '}${esc(c.name)}</button>`).join('')}
+      <button class="pill" onclick="openCompModal()">+ Nova</button>
+    </div>
+
+    <div class="header-row" style="margin-bottom:10px;">
+      <div>
+        <h2 class="page-title">${esc(comp.name)} ${comp.championId ? `<span class="badge b-gold">🏆 ${esc(getClub(comp.championId)?.name)}</span>` : ''}</h2>
+        <p class="page-sub">${comp.participants.length} clubes • ${esc(compPipelineSummary(comp))}</p>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-sm btn-amber" onclick="simWholeCompetition('${comp.id}')">⚡ Simular Competição Inteira</button>
+        <button class="btn btn-sm btn-blue" onclick="openLinksModal('${comp.id}')">🔗 Acessos / Quedas</button>
+        <button class="btn btn-sm" onclick="ui.compView=ui.compView==='play'?'config':'play';render();">${ui.compView==='play'?'⚙ Configurar / Clubes':'← Voltar aos Jogos'}</button>
+      </div>
+    </div>
+
+    ${ui.compView === 'config' ? renderCompConfig(comp) : `
+      <div class="stepper">
+        ${comp.stages.map((s, i) => {
+          const st = getStageResolvedStatus(s);
+          return `<button class="step-btn ${i===ui.stageIdx?'active':''} ${st==='finished'?'done':''}" onclick="ui.stageIdx=${i};ui.round=1;render();">${i+1}. ${esc(s.name)} ${st==='finished'?'✓':st==='active'?'●':'○'}</button>${i<comp.stages.length-1?'<span class="step-arrow">→</span>':''}`;
+        }).join('')}
+      </div>
+      ${stage ? renderStageView(comp, stage, ui.stageIdx) : '<div class="empty">Nenhuma fase.</div>'}
+    `}
+  `;
+}
+
+function renderStageView(comp, stage, sIdx) {
+  const stStatus = getStageResolvedStatus(stage);
+  const hasNext = sIdx < comp.stages.length - 1;
+  if (stStatus === 'pending') {
+    const prev = sIdx > 0 ? comp.stages[sIdx - 1] : null;
+    const prevDone = prev && getStageResolvedStatus(prev) === 'finished';
+    return `<div class="empty">Esta fase ainda não começou.${prevDone ? `<br><br><button class="btn btn-primary" onclick="advanceToNextStage('${comp.id}',${sIdx-1})">Avançar Classificados → ${esc(stage.name)}</button>` : ''}</div>`;
+  }
+
+  return `
+    ${stStatus === 'finished' && hasNext && getStageResolvedStatus(comp.stages[sIdx + 1]) === 'pending' ? `
+      <div class="alert alert-ok" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">
+        <span>✓ Fase concluída!</span>
+        <button class="btn btn-primary btn-sm" onclick="advanceToNextStage('${comp.id}',${sIdx})">Avançar Classificados → ${esc(comp.stages[sIdx+1].name)}</button>
+      </div>
+    ` : ''}
+    ${stage.type === 'knockout' ? renderKnockoutStage(comp, stage, sIdx) : renderLeagueOrGroupsStage(comp, stage, sIdx)}
+  `;
+}
+
+function renderLeagueOrGroupsStage(comp, stage, sIdx) {
+  const zm = getZoneMap(comp, sIdx);
+  const rounds = [...new Set(stage.matches.map(m => m.round))].sort((a, b) => a - b);
+  if (!rounds.includes(ui.round)) ui.round = rounds[0] || 1;
+  const ms = stage.matches.filter(m => m.round === ui.round);
+
+  const legendHtml = zm.legend.length ? `<div class="legend-box">${zm.legend.map(l => `<div class="legend-item"><span class="dot" style="background:${l.color};"></span><span>${esc(l.text)}</span></div>`).join('')}</div>` : '';
+
+  let tablesHtml = '';
+  if (stage.type === 'groups') {
+    tablesHtml = `
+      <div class="subtabs" style="max-width:340px;">
+        <button class="subtab ${ui.groupView==='groups'?'active':''}" onclick="ui.groupView='groups';render();">Por Grupos</button>
+        <button class="subtab ${ui.groupView==='overall'?'active':''}" onclick="ui.groupView='overall';render();">Classificação Geral</button>
+      </div>
+      ${ui.groupView === 'overall'
+        ? `<div class="card"><div class="card-title">Classificação Geral — ${esc(stage.name)}</div>${renderTableRows(getGroupOverallStandings(stage), zm.byPos, true)}${legendHtml}</div>`
+        : `${stage.groups.map(g => `<div class="card"><div class="card-title">${esc(g.name)}</div>${renderTableRows(computeStageStandings(stage, g.name), zm.byGroupPos, false)}</div>`).join('')}${legendHtml}`
+      }
+    `;
+  } else {
+    tablesHtml = `<div class="card"><div class="card-title">${esc(stage.name)}</div>${renderTableRows(computeStageStandings(stage), zm.byPos, false)}${legendHtml}</div>`;
+  }
+
+  return `
+    ${tablesHtml}
+    <div class="card" style="margin-top:12px;">
+      <div class="form-grid" style="align-items:end;">
+        <div><label>Rodada</label><select onchange="ui.round=Number(this.value);render();">${rounds.map(r=>`<option value="${r}" ${r===ui.round?'selected':''}>Rodada ${r}</option>`).join('')}</select></div>
+        <div class="btn-group">
+          <button class="btn btn-primary" onclick="simStageRound('${comp.id}',${sIdx},${ui.round})">▶ Simular Rodada ${ui.round}</button>
+          <button class="btn btn-amber" onclick="simWholeStage('${comp.id}',${sIdx},false);saveState();toast('Fase simulada!');render();">⚡ Simular Fase Inteira</button>
+        </div>
+      </div>
+      ${ms.map(m => `
+        <div class="match-row">
+          <div class="m-team home"><span>${esc(getClub(m.homeId)?.name)}</span></div>
+          <div class="m-score">
+            <input class="score-box" type="number" inputmode="numeric" min="0" value="${m.hg ?? ''}" onchange="setStageScore('${comp.id}',${sIdx},'${m.id}','h',this.value)">
+            <span style="color:var(--muted);font-weight:800;">x</span>
+            <input class="score-box" type="number" inputmode="numeric" min="0" value="${m.ag ?? ''}" onchange="setStageScore('${comp.id}',${sIdx},'${m.id}','a',this.value)">
+          </div>
+          <div class="m-team"><span>${esc(getClub(m.awayId)?.name)}</span></div>
+          <div class="m-act"><button class="btn btn-xs ${m.played?'':'btn-primary'}" onclick="simOneStageMatch('${comp.id}',${sIdx},'${m.id}')">${m.played?'↻':'▶'}</button></div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+function renderTableRows(rows, zoneObj, showGroupCol) {
+  return `
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th class="num">#</th><th>Clube</th>${showGroupCol?'<th class="num">Grp</th>':''}<th class="num">Pts</th><th class="num">J</th><th class="num">V</th><th class="num">E</th><th class="num">D</th><th class="num">GP</th><th class="num">GC</th><th class="num">SG</th><th class="num">%</th></tr></thead>
+        <tbody>
+          ${rows.map((r, i) => {
+            const pos = i + 1;
+            const zCls = zoneObj[pos] || 'zone-mid';
+            const ind = zCls === 'zone-relegation' ? '<span class="pos-ind down">▼</span>'
+              : zCls === 'zone-promotion' ? '<span class="pos-ind up">▲</span>'
+              : zCls === 'zone-advance' ? '<span class="pos-ind adv">◆</span>' : '';
+            return `
+              <tr class="${zCls}">
+                <td class="num">${pos}${ind}</td>
+                <td><span class="club-name">${esc(getClub(r.id)?.name)}</span></td>
+                ${showGroupCol?`<td class="num" style="font-size:11.5px;color:var(--muted);">${esc((r.groupName||'').replace('Grupo ',''))}</td>`:''}
+                <td class="num"><strong>${r.pts}</strong></td>
+                <td class="num">${r.j}</td><td class="num">${r.v}</td><td class="num">${r.e}</td><td class="num">${r.d}</td>
+                <td class="num">${r.gp}</td><td class="num">${r.gc}</td><td class="num">${r.sg>0?'+'+r.sg:r.sg}</td><td class="num">${r.pct}%</td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+function renderKnockoutStage(comp, stage, sIdx) {
+  const isCup = comp.level === 0 || comp.name.toLowerCase().includes('copa');
+  const stStatus = getStageResolvedStatus(stage);
+
+  // Detecta se esta fase gera acessos via state.connections
+  const promoConns = state.connections.filter(cn => cn.fromCompId === comp.id && cn.direction === 'promotion' && getEffectiveSourceStage(cn, comp).stageIndex === sIdx);
+  const promoCount = promoConns.reduce((max, cn) => Math.max(max, Number(cn.count) || 0), 0);
+  const promoTarget = promoConns[0] ? (getComp(promoConns[0].toCompId)?.name || '') : '';
+  const koRanking = promoCount > 0 ? getKnockoutRanking(stage, comp) : [];
+  const promoSet = new Set(koRanking.slice(0, promoCount).map(r => r.clubId));
+
+  return `
+    <div class="card">
+      <div class="card-title">
+        <span>${esc(stage.name)} ${comp.championId && sIdx===comp.stages.length-1 ? `<span class="badge b-gold">🏆 ${esc(getClub(comp.championId)?.name)}</span>` : ''}</span>
+        <div class="btn-group">
+          ${stStatus !== 'finished' ? `<button class="btn btn-sm btn-primary" onclick="simNextStepKO('${comp.id}',${sIdx})">▶ Simular Próximo Passo</button>` : ''}
+          ${stStatus !== 'finished' ? `<button class="btn btn-sm btn-amber" onclick="simWholeStage('${comp.id}',${sIdx},false);saveState();toast('Mata-mata concluído!');render();">⚡ ${isCup ? 'Simular Toda a Copa' : 'Simular Todo o Mata-Mata'}</button>` : ''}
+        </div>
+      </div>
+
+      ${promoCount > 0 ? `<div class="alert alert-ok">▲ <strong>Acesso direto via Mata-Mata:</strong> os <strong>${promoCount} melhores</strong> desta fase garantem vaga em <strong>${esc(promoTarget)}</strong>!</div>` : ''}
+
+      ${stage.koRounds.map((rd, rIdx) => {
+        const isLast = rIdx === stage.koRounds.length - 1;
+        const hasP1 = rd.ties.some(t => t.leg1.away && !t.leg1.played);
+        const hasP2 = rd.twoLegs && rd.ties.some(t => t.leg2 && t.leg1.away && !t.leg2.played);
+        const hasPen = rd.ties.some(t => getTieState(t).status === 'need_pen');
+        const roundDecidesPromo = promoCount > 0 && rd.ties.length === promoCount;
+
+        return `
+          <div style="margin-bottom:16px;">
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+              <div style="font-size:13px;font-weight:800;color:var(--green-hi);">
+                ${esc(rd.name)} <span class="badge">${rd.twoLegs ? 'Ida e Volta' : 'Jogo Único'}</span>
+                ${roundDecidesPromo ? `<span class="badge b-green">Vencedor garante ▲ ACESSO</span>` : ''}
+              </div>
+              ${isLast ? `
+                <div class="btn-group">
+                  ${hasP1 ? `<button class="btn btn-xs btn-blue" onclick="simKORoundLeg('${comp.id}',${sIdx},${rIdx},1)">Simular só Ida</button>` : ''}
+                  ${rd.twoLegs && !hasP1 && hasP2 ? `<button class="btn btn-xs btn-amber" onclick="simKORoundLeg('${comp.id}',${sIdx},${rIdx},2)">Simular só Volta</button>` : ''}
+                  ${hasPen ? `<button class="btn btn-xs btn-gold" onclick="simKORoundPens('${comp.id}',${sIdx},${rIdx})">Simular Pênaltis</button>` : ''}
+                </div>
+              ` : ''}
+            </div>
+
+            ${rd.ties.map(t => {
+              const st = getTieState(t);
+              const h1 = getClub(t.leg1.home)?.name || '—';
+              const a1 = getClub(t.leg1.away)?.name || 'BYE';
+              const winnerGotPromo = st.winnerId && promoSet.has(st.winnerId) && roundDecidesPromo;
+
+              return `
+                <div class="tie-card">
+                  <div class="tie-head">
+                    <strong style="font-size:13px;">${esc(h1)} <span style="color:var(--muted);font-weight:400;">vs</span> ${esc(a1)}</strong>
+                    <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                      ${winnerGotPromo ? `<span class="badge b-green">▲ ACESSO: ${esc(getClub(st.winnerId)?.name)}</span>` : ''}
+                      ${st.winnerId ? `<span class="badge b-blue">Classificado: ${esc(getClub(st.winnerId)?.name)}</span>` : st.status==='need_pen' ? `<span class="badge b-gold">Empate no agregado</span>` : `<span class="badge">Em aberto</span>`}
+                    </div>
+                  </div>
+
+                  <div class="leg-row">
+                    <span class="leg-tag ${t.twoLegs?'ida':'unico'}">${t.twoLegs?'IDA':'ÚNICO'}</span>
+                    <div class="m-team home"><span>${esc(h1)}</span></div>
+                    <div class="m-score">
+                      <input class="score-box" type="number" inputmode="numeric" min="0" value="${t.leg1.homeGoals ?? ''}" onchange="setTieScore('${comp.id}',${sIdx},${rIdx},'${t.id}',1,'h',this.value)">
+                      <span style="color:var(--muted);font-weight:800;">x</span>
+                      <input class="score-box" type="number" inputmode="numeric" min="0" value="${t.leg1.awayGoals ?? ''}" onchange="setTieScore('${comp.id}',${sIdx},${rIdx},'${t.id}',1,'a',this.value)">
+                    </div>
+                    <div class="m-team"><span>${esc(a1)}</span></div>
+                    <div class="m-act">${t.leg1.away ? `<button class="btn btn-xs ${t.leg1.played?'':'btn-blue'}" onclick="simOneTieLeg('${comp.id}',${sIdx},${rIdx},'${t.id}',1)">${t.leg1.played?'↻':(t.twoLegs?'Simular Ida':'Simular')}</button>` : ''}</div>
+                  </div>
+
+                  ${t.twoLegs && t.leg2 && t.leg1.away ? `
+                    <div class="leg-row">
+                      <span class="leg-tag volta">VOLTA</span>
+                      <div class="m-team home"><span>${esc(getClub(t.leg2.home)?.name)}</span></div>
+                      <div class="m-score">
+                        <input class="score-box" type="number" inputmode="numeric" min="0" value="${t.leg2.homeGoals ?? ''}" onchange="setTieScore('${comp.id}',${sIdx},${rIdx},'${t.id}',2,'h',this.value)">
+                        <span style="color:var(--muted);font-weight:800;">x</span>
+                        <input class="score-box" type="number" inputmode="numeric" min="0" value="${t.leg2.awayGoals ?? ''}" onchange="setTieScore('${comp.id}',${sIdx},${rIdx},'${t.id}',2,'a',this.value)">
+                      </div>
+                      <div class="m-team"><span>${esc(getClub(t.leg2.away)?.name)}</span></div>
+                      <div class="m-act"><button class="btn btn-xs ${t.leg2.played?'':'btn-amber'}" onclick="simOneTieLeg('${comp.id}',${sIdx},${rIdx},'${t.id}',2)">${t.leg2.played?'↻':'Simular Volta'}</button></div>
+                    </div>
+                  ` : ''}
+
+                  ${(st.status === 'need_pen' || st.status === 'decided_pen') ? `
+                    <div class="pen-row">
+                      <div><strong>⚽ Pênaltis:</strong> <span style="color:var(--muted);">${esc(h1)} x ${esc(a1)}</span></div>
+                      <div class="m-score">
+                        <input class="score-box" type="number" inputmode="numeric" min="0" value="${t.penHome ?? ''}" onchange="setTiePen('${comp.id}',${sIdx},${rIdx},'${t.id}','h',this.value)">
+                        <span style="color:var(--muted);font-weight:800;">x</span>
+                        <input class="score-box" type="number" inputmode="numeric" min="0" value="${t.penAway ?? ''}" onchange="setTiePen('${comp.id}',${sIdx},${rIdx},'${t.id}','a',this.value)">
+                      </div>
+                      <button class="btn btn-xs btn-gold" onclick="simOneTiePen('${comp.id}',${sIdx},${rIdx},'${t.id}')">Simular Pênaltis</button>
+                    </div>
+                  ` : ''}
+
+                  <div class="tie-agg"><span>${esc(tieSummaryText(t))}</span></div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `;
+}
+
+function renderCompConfig(comp) {
+  return `
+    <div class="card">
+      <div class="card-title">
+        <span>Configurar ${esc(comp.name)}</span>
+        <div class="btn-group">
+          <button class="btn btn-sm btn-primary" onclick="openCompModal('${comp.id}')">⚙ Editar Fases</button>
+          <button class="btn btn-sm btn-blue" onclick="openLinksModal('${comp.id}')">🔗 Acessos / Quedas</button>
+          <button class="btn btn-sm btn-danger" onclick="initCompetitionSeason(getComp('${comp.id}'));saveState();toast('Jogos resetados!');render();">↻ Resetar Temporada</button>
+        </div>
+      </div>
+      <label>Adicionar Clubes Rápido</label>
+      <textarea id="addCompClubsTxt" placeholder="Cole nomes um por linha ou separados por vírgula..."></textarea>
+      <button class="btn btn-sm btn-primary" style="margin-top:7px;" onclick="addClubsToComp('${comp.id}')">+ Adicionar Clubes</button>
+    </div>
+    <div class="card">
+      <div class="card-title">Participantes (${comp.participants.length})</div>
+      ${comp.participants.map(cid => `
+        <div class="match-row" style="grid-template-columns:1fr auto;">
+          <div><span class="club-name">${esc(getClub(cid)?.name)}</span> <span class="badge b-green">Nota ${fmtRating(getClub(cid)?.rating)}</span></div>
+          <button class="btn btn-xs btn-danger" onclick="getComp('${comp.id}').participants=getComp('${comp.id}').participants.filter(x=>x!=='${cid}');saveState();render();">Remover</button>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+function addClubsToComp(compId) {
+  const comp = getComp(compId);
+  const ids = addClubsFromNames(parseClubListText(document.getElementById('addCompClubsTxt').value));
+  ids.forEach(id => { if (!comp.participants.includes(id)) comp.participants.push(id); });
+  if (comp.stages.length && getStageResolvedStatus(comp.stages[0]) === 'pending' && comp.participants.length >= 2) initCompetitionSeason(comp);
+  saveState(); toast('Clubes adicionados!'); render();
+}
+
+/* Handlers de Jogos */
+function setStageScore(compId, sIdx, mId, side, val) {
+  const comp = getComp(compId), st = comp.stages[sIdx], m = st.matches.find(x => x.id === mId);
+  const v = val === '' ? null : Math.max(0, parseInt(val, 10) || 0);
+  if (side === 'h') m.hg = v; else m.ag = v;
+  m.played = (m.hg !== null && m.ag !== null);
+  updateStageAndCompStatus(comp, sIdx, false); saveState(); render();
+}
+function simOneStageMatch(compId, sIdx, mId) {
+  const comp = getComp(compId), st = comp.stages[sIdx], m = st.matches.find(x => x.id === mId);
+  const r = simScore(m.homeId, m.awayId);
+  m.hg = r.hg; m.ag = r.ag; m.played = true;
+  updateStageAndCompStatus(comp, sIdx, false); saveState(); render();
+}
+function simStageRound(compId, sIdx, roundNum) {
+  const comp = getComp(compId), st = comp.stages[sIdx];
+  st.matches.filter(m => m.round === roundNum && !m.played).forEach(m => {
+    const r = simScore(m.homeId, m.awayId);
+    m.hg = r.hg; m.ag = r.ag; m.played = true;
+  });
+  updateStageAndCompStatus(comp, sIdx, false); saveState(); toast(`Rodada ${roundNum} simulada!`); render();
+}
+function setTieScore(compId, sIdx, rIdx, tieId, legNum, side, val) {
+  const comp = getComp(compId), st = comp.stages[sIdx], t = st.koRounds[rIdx].ties.find(x => x.id === tieId);
+  const leg = legNum === 1 ? t.leg1 : t.leg2;
+  const v = val === '' ? null : Math.max(0, parseInt(val, 10) || 0);
+  if (side === 'h') leg.homeGoals = v; else leg.awayGoals = v;
+  leg.played = (leg.homeGoals !== null && leg.awayGoals !== null);
+  t.penHome = null; t.penAway = null;
+  recalcTie(t); updateStageAndCompStatus(comp, sIdx, false); saveState(); render();
+}
+function setTiePen(compId, sIdx, rIdx, tieId, side, val) {
+  const comp = getComp(compId), st = comp.stages[sIdx], t = st.koRounds[rIdx].ties.find(x => x.id === tieId);
+  const v = val === '' ? null : Math.max(0, parseInt(val, 10) || 0);
+  if (side === 'h') t.penHome = v; else t.penAway = v;
+  recalcTie(t); updateStageAndCompStatus(comp, sIdx, false); saveState(); render();
+}
+function simOneTieLeg(compId, sIdx, rIdx, tieId, legNum) {
+  const comp = getComp(compId), st = comp.stages[sIdx], t = st.koRounds[rIdx].ties.find(x => x.id === tieId);
+  simLeg(t, legNum); updateStageAndCompStatus(comp, sIdx, false); saveState(); render();
+}
+function simOneTiePen(compId, sIdx, rIdx, tieId) {
+  const comp = getComp(compId), st = comp.stages[sIdx], t = st.koRounds[rIdx].ties.find(x => x.id === tieId);
+  simPenForTie(t); updateStageAndCompStatus(comp, sIdx, false); saveState(); render();
+}
+function simKORoundLeg(compId, sIdx, rIdx, legNum) {
+  const comp = getComp(compId), st = comp.stages[sIdx], rd = st.koRounds[rIdx];
+  rd.ties.forEach(t => { const l = legNum===1?t.leg1:t.leg2; if (l && t.leg1.away && !l.played) simLeg(t, legNum); });
+  updateStageAndCompStatus(comp, sIdx, false); saveState();
+  toast(legNum===1?'Jogos de Ida simulados!':'Jogos de Volta simulados!'); render();
+}
+function simKORoundPens(compId, sIdx, rIdx) {
+  const comp = getComp(compId), st = comp.stages[sIdx], rd = st.koRounds[rIdx];
+  rd.ties.forEach(t => simPenForTie(t));
+  updateStageAndCompStatus(comp, sIdx, false); saveState(); toast('Pênaltis simulados!'); render();
+}
+function simNextStepKO(compId, sIdx) {
+  const comp = getComp(compId), st = comp.stages[sIdx], rIdx = st.koRounds.length - 1, rd = st.koRounds[rIdx];
+  if (rd.ties.some(t => t.leg1.away && !t.leg1.played)) return simKORoundLeg(compId, sIdx, rIdx, 1);
+  if (rd.twoLegs && rd.ties.some(t => t.leg2 && t.leg1.away && !t.leg2.played)) return simKORoundLeg(compId, sIdx, rIdx, 2);
+  if (rd.ties.some(t => getTieState(t).status === 'need_pen')) return simKORoundPens(compId, sIdx, rIdx);
+}
+
+/* ==========================================================================
+   ABA 3: CLUBES (NOME LIMPO + NOTA ÚNICA 0.0 A 10.0)
+   ========================================================================== */
+function viewClubes() {
+  const list = state.clubs.filter(c => !ui.clubSearch || c.name.toLowerCase().includes(ui.clubSearch.toLowerCase()));
+  return `
+    <div class="header-row">
+      <div><h2 class="page-title">📋 Clubes (${state.clubs.length})</h2><p class="page-sub">Apenas Nome e Nota (0.0 a 10.0)</p></div>
+      ${state.clubs.length ? `<button class="btn btn-sm" onclick="state.clubs.forEach(c=>c.rating=Math.round((4+Math.random()*4.5)*2)/2);saveState();render();">🎲 Notas Aleatórias</button>` : ''}
+    </div>
+    <div class="card">
+      <div class="card-title">Cadastro em Massa</div>
+      <textarea id="bulkTxt" placeholder="Cole nomes (um por linha, vírgula ou ponto e vírgula)..."></textarea>
+      <div class="form-grid" style="margin-top:8px;align-items:end;">
+        <div><label>Nota padrão (0–10)</label><input id="bulkNota" type="number" step="0.5" min="0" max="10" value="5.0"></div>
+        <div><label>Incluir na competição (opcional)</label><select id="bulkComp"><option value="">Apenas cadastrar</option>${state.competitions.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></div>
+        <button class="btn btn-primary" onclick="bulkAdd()">+ Adicionar Clubes</button>
+      </div>
+    </div>
+    <div class="card">
+      <input type="text" placeholder="🔍 Buscar clube..." value="${esc(ui.clubSearch)}" oninput="ui.clubSearch=this.value;render();" style="margin-bottom:10px;">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Clube</th><th class="num">Nota</th><th>Competições</th><th>Ações</th></tr></thead>
+          <tbody>
+            ${list.map(c => {
+              const comps = state.competitions.filter(x => x.participants.includes(c.id)).map(x => x.name).join(', ') || '—';
+              return `<tr>
+                <td><span class="club-name">${esc(c.name)}</span></td>
+                <td class="num"><input class="nota-input" type="number" min="0" max="10" step="0.5" value="${fmtRating(c.rating)}" onchange="getClub('${c.id}').rating=clampRating(this.value);saveState();"></td>
+                <td style="font-size:12px;color:var(--muted);">${esc(comps)}</td>
+                <td><button class="btn btn-xs btn-danger" onclick="state.clubs=state.clubs.filter(x=>x.id!=='${c.id}');state.competitions.forEach(x=>x.participants=x.participants.filter(i=>i!=='${c.id}'));saveState();render();">✕</button></td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+function bulkAdd() {
+  const names = parseClubListText(document.getElementById('bulkTxt').value);
+  if (!names.length) return toast('Cole pelo menos um nome.', 'warn');
+  const ids = addClubsFromNames(names, document.getElementById('bulkNota').value);
+  const cid = document.getElementById('bulkComp').value;
+  if (cid) { const comp = getComp(cid); ids.forEach(id => { if (!comp.participants.includes(id)) comp.participants.push(id); }); }
+  saveState(); toast(`${ids.length} clube(s) adicionado(s)!`); render();
+}
+
+/* ==========================================================================
+   ENCERRAMENTO DE TEMPORADA (ACESSOS + REBAIXAMENTOS EM LOTES SEM CONFLITO)
+   ========================================================================== */
+let draftMoves = [];
+
+function openEndSeasonModal() {
+  const res = computeSeasonMovements();
+  draftMoves = res.all;
+  const opts = state.competitions.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+
+  const renderSection = (title, dir, cls) => {
+    const items = draftMoves.map((m, i) => ({ m, i })).filter(x => x.m.direction === dir);
+    return `
+      <div style="margin-bottom:12px;">
+        <div style="font-weight:800;font-size:13px;margin-bottom:6px;">${title} (${items.length})</div>
+        ${items.length ? items.map(({ m, i }) => `
+          <div class="move-item ${cls}">
+            <label style="display:flex;align-items:center;gap:7px;margin:0;color:var(--text);">
+              <input type="checkbox" style="width:auto;" ${m.enabled?'checked':''} onchange="draftMoves[${i}].enabled=this.checked;">
+              <span><strong>${esc(getClub(m.clubId)?.name)}</strong>: ${esc(getComp(m.fromCompId)?.name)} <small style="color:var(--muted);">(${esc(m.positionLabel)})</small> ➔ <strong>${esc(getComp(m.toCompId)?.name)}</strong></span>
+            </label>
+            <select style="width:auto;padding:4px 6px;font-size:12px;" onchange="draftMoves[${i}].toCompId=this.value;">${opts.replace(`value="${m.toCompId}"`,`value="${m.toCompId}" selected`)}</select>
+          </div>
+        `).join('') : '<div class="empty" style="padding:10px;">Nenhum movimento nesta categoria.</div>'}
+      </div>
+    `;
+  };
+
+  openModal(`Encerrar Temporada ${state.seasonYear}`, `
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+      <span class="badge b-green">▲ Acessos contabilizados: ${res.promotions.length}</span>
+      <span class="badge b-red">▼ Rebaixamentos contabilizados: ${res.relegations.length}</span>
+    </div>
+    ${res.pendingWarnings.length ? `<div class="alert alert-warn"><strong>Pendências encontradas:</strong><br>${res.pendingWarnings.map(w => '• ' + esc(w)).join('<br>')}</div>` : `<div class="alert alert-ok">✓ Todas as ligações de acesso e rebaixamento estão resolvidas!</div>`}
+    ${renderSection('▲ Acessos', 'promotion', 'mv-promotion')}
+    ${renderSection('▼ Rebaixamentos', 'relegation', 'mv-relegation')}
+  `, `
+    <button class="btn" onclick="closeModal()">Cancelar</button>
+    ${res.pendingWarnings.length ? `<button class="btn btn-amber" onclick="simFullSeason();openEndSeasonModal();">⚡ Simular tudo que falta</button>` : ''}
+    <button class="btn btn-primary" onclick="confirmEndSeason()">✓ Confirmar e Iniciar ${state.seasonYear + 1}</button>
+  `);
+}
+
+function confirmEndSeason() {
+  const activeMoves = draftMoves.filter(m => m.enabled);
+  const moveRecords = activeMoves.map(m => ({
+    clubName: getClub(m.clubId)?.name || '—',
+    fromCompName: getComp(m.fromCompId)?.name || '—',
+    toCompName: getComp(m.toCompId)?.name || '—',
+    direction: m.direction,
+    sourceStageName: m.sourceStageName,
+    positionLabel: m.positionLabel
+  }));
+
+  const snap = {
+    seasonYear: state.seasonYear,
+    closedAt: new Date().toLocaleString('pt-BR'),
+    competitions: state.competitions.map(c => ({
+      name: c.name,
+      championName: c.championId ? getClub(c.championId)?.name : null,
+      runnerUpName: c.runnerUpId ? getClub(c.runnerUpId)?.name : null
+    })),
+    movements: moveRecords
+  };
+
+  // Executa saídas e entradas em lotes separados (evita conflito de troca mútua)
+  const removals = activeMoves.map(m => ({ compId: m.fromCompId, clubId: m.clubId }));
+  const additions = activeMoves.map(m => ({ compId: m.toCompId, clubId: m.clubId }));
+  removals.forEach(r => { const c = getComp(r.compId); if (c) c.participants = c.participants.filter(id => id !== r.clubId); });
+  additions.forEach(a => { const c = getComp(a.compId); if (c && !c.participants.includes(a.clubId)) c.participants.push(a.clubId); });
+
+  state.history.unshift(snap);
+  state.lastMovements = moveRecords;
+  state.seasonYear++;
+  state.competitions.forEach(c => initCompetitionSeason(c));
+  ui.histYear = snap.seasonYear;
+  saveState(); closeModal();
+  toast(`Temporada ${snap.seasonYear} arquivada! Acessos e quedas aplicados em ${state.seasonYear}.`);
+  render();
+}
+
+/* ==========================================================================
+   ABA 4: HISTÓRICO
+   ========================================================================== */
+function viewHistorico() {
+  if (!state.history.length) return `<div class="header-row"><h2 class="page-title">📜 Histórico</h2></div><div class="empty">Nenhuma temporada encerrada ainda.</div>`;
+  if (!state.history.some(h => h.seasonYear === ui.histYear)) ui.histYear = state.history[0].seasonYear;
+  const h = state.history.find(x => x.seasonYear === ui.histYear);
+
+  return `
+    <div class="header-row"><h2 class="page-title">📜 Histórico (${state.history.length})</h2></div>
+    <div class="subtabs">
+      <button class="subtab ${ui.histSub==='temporadas'?'active':''}" onclick="ui.histSub='temporadas';render();">📅 Por Temporada</button>
+      <button class="subtab ${ui.histSub==='titulos'?'active':''}" onclick="ui.histSub='titulos';render();">🏆 Quadro de Títulos</button>
+      <button class="subtab ${ui.histSub==='movimentacoes'?'active':''}" onclick="ui.histSub='movimentacoes';render();">🔄 Movimentações</button>
+    </div>
+    ${ui.histSub === 'temporadas' ? `
+      <div class="pill-bar">${state.history.map(x=>`<button class="pill ${x.seasonYear===h.seasonYear?'active':''}" onclick="ui.histYear=${x.seasonYear};render();">${x.seasonYear}</button>`).join('')}</div>
+      <div class="card">
+        <div class="card-title">Campeões — ${h.seasonYear}</div>
+        ${h.competitions.map(c=>`<div class="match-row" style="grid-template-columns:1fr auto;"><div><strong>${esc(c.name)}</strong>${c.runnerUpName?`<div style="font-size:11.5px;color:var(--muted);">Vice: ${esc(c.runnerUpName)}</div>`:''}</div><span class="badge b-gold">🏆 ${esc(c.championName||'—')}</span></div>`).join('')}
+      </div>
+      <div class="card">
+        <div class="card-title">Acessos e Rebaixamentos (${h.seasonYear} ➔ ${h.seasonYear+1})</div>
+        ${h.movements.length ? h.movements.map(m=>renderMoveRow(m)).join('') : '<div class="empty">Nenhuma movimentação.</div>'}
+      </div>
+    ` : ui.histSub === 'titulos' ? renderHistTitles() : renderHistMoves()}
+  `;
+}
+
+function renderHistTitles() {
+  const map = {};
+  state.history.forEach(h => h.competitions.forEach(c => {
+    if (c.championName) { map[c.championName] = map[c.championName] || { name: c.championName, t: 0, v: 0 }; map[c.championName].t++; }
+    if (c.runnerUpName) { map[c.runnerUpName] = map[c.runnerUpName] || { name: c.runnerUpName, t: 0, v: 0 }; map[c.runnerUpName].v++; }
+  }));
+  const rows = Object.values(map).sort((a, b) => b.t - a.t || b.v - a.v);
+  return `<div class="card"><div class="table-wrap"><table><thead><tr><th class="num">#</th><th>Clube</th><th class="num">🏆 Títulos</th><th class="num">Vices</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td class="num">${i+1}º</td><td><strong>${esc(r.name)}</strong></td><td class="num"><span class="badge b-gold">${r.t}</span></td><td class="num">${r.v}</td></tr>`).join('')}</tbody></table></div></div>`;
+}
+
+function renderHistMoves() {
+  const q = ui.histMoveSearch.trim().toLowerCase();
+  const items = [];
+  state.history.forEach(h => h.movements.forEach(m => {
+    if (ui.histMoveFilter !== 'all' && m.direction !== ui.histMoveFilter) return;
+    if (!q || (m.clubName||'').toLowerCase().includes(q)) items.push({ y: h.seasonYear, ...m });
+  }));
+  return `
+    <div class="card">
+      <div class="form-grid" style="margin-bottom:10px;">
+        <input type="text" placeholder="🔍 Buscar clube..." value="${esc(ui.histMoveSearch)}" oninput="ui.histMoveSearch=this.value;render();">
+        <select onchange="ui.histMoveFilter=this.value;render();">
+          <option value="all" ${ui.histMoveFilter==='all'?'selected':''}>Todos</option>
+          <option value="promotion" ${ui.histMoveFilter==='promotion'?'selected':''}>Só Acessos</option>
+          <option value="relegation" ${ui.histMoveFilter==='relegation'?'selected':''}>Só Rebaixamentos</option>
+        </select>
+      </div>
+      ${items.map(m=>`<div style="font-size:11px;color:var(--muted);margin-bottom:2px;">${m.y} ➔ ${m.y+1}</div>${renderMoveRow(m)}`).join('') || '<div class="empty">Nenhuma movimentação.</div>'}
+    </div>
+  `;
+}
+
+/* ==========================================================================
+   ABA 5: BACKUP
+   ========================================================================== */
+function viewBackup() {
+  return `
+    <div class="header-row"><div><h2 class="page-title">💾 Backup</h2><p class="page-sub">Salvamento automático no navegador</p></div></div>
+    <div class="card">
+      <div class="btn-group">
+        <button class="btn btn-primary" onclick="exportJson()">⬇ Exportar JSON</button>
+        <label class="btn btn-blue" style="margin:0;cursor:pointer;">⬆ Importar JSON<input type="file" accept=".json" style="display:none;" onchange="importJson(this)"></label>
+        <button class="btn btn-gold" onclick="loadExampleSystem()">✨ Carregar Modelo de Exemplo</button>
+        <button class="btn btn-danger" onclick="if(confirm('Apagar todos os dados?')){state=emptyState();saveState();render();}">🗑️ Apagar Tudo</button>
+      </div>
+    </div>
+  `;
+}
+
+function exportJson() {
+  const date = new Date().toISOString().slice(0, 10);
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `simulador_de_futebol_backup_${date}.json`;
+  a.click();
+  toast('Backup JSON exportado!');
+}
+
+function importJson(input) {
+  const f = input.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = e => {
+    try {
+      const p = JSON.parse(e.target.result);
+      if (!p.competitions || !p.clubs) throw new Error();
+      state = Object.assign(emptyState(), p);
+      saveState(); toast('Backup restaurado!'); render();
+    } catch { toast('JSON inválido.', 'err'); }
+  };
+  r.readAsText(f); input.value = '';
+}
+
+window.onload = () => render();
+</script>
+</body>
+</html>
